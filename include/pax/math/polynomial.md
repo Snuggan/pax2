@@ -21,9 +21,11 @@ The accompanied file ``polynomial-named.hpp`` implements a number of polynomials
 - ``pax::poly::all_one< N >,`` where all coefficients are one. 
 - ``pax::poly::high_one< N >,`` is the same as ``x^N.``
 - Abel polynomials: ``pax::poly::abel< N >( a ),`` [Wikipedia](https://en.wikipedia.org/wiki/Abel_polynomials).
+- Bernoulli polynomials: ``pax::poly::bernoulli< N >`` and ``pax::poly::bessel_reversed< N >,`` [Wikipedia](https://en.wikipedia.org/wiki/Bernoulli_polynomials).
 - Bessel polynomials: ``pax::poly::bessel< N >`` and ``pax::poly::bessel_reversed< N >,`` [Wikipedia](https://en.wikipedia.org/wiki/Bessel_polynomials).
 - Chebyshev polynomials of the first and second kind: ``pax::poly::chebyshev1< N >`` and ``pax::poly::chebyshev2< N >,`` [Wikipedia](https://en.wikipedia.org/wiki/Chebyshev_polynomials).
 - Dickson polynomials of the first and second kind: ``pax::poly::dickson1< N >( a )`` and ``pax::poly::dickson2< N >( a ),`` [Wikipedia](https://en.wikipedia.org/wiki/Dickson_polynomial).
+- Euler polynomials: ``pax::poly::euler< N >,`` [Wikipedia](https://en.wikipedia.org/wiki/Bernoulli_polynomials).
 - Fibonacci polynomials: ``pax::poly::fibonacci< N >,`` [Wikipedia](https://en.wikipedia.org/wiki/Fibonacci_polynomials).
 - Hermite polynomials, probabilist's and physicist's: ``pax::poly::hermite1< N >`` and ``pax::poly::hermite2< N >,`` [Wikipedia](https://en.wikipedia.org/wiki/Hermite_polynomials).
 - Jacobi polynomials: ``pax::poly::jacobi< N >( alpha, beta ),`` [Wikipedia](https://en.wikipedia.org/wiki/Jacobi_polynomials).

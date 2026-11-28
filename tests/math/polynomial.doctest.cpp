@@ -1,7 +1,7 @@
 //	Copyright (c) 2014-2016, Peder Axensten, all rights reserved.
 //	Contact: peder ( at ) axensten.se
 
-#include <pax/math/polynomial.hpp>
+#include <pax/math/polynomial-named.hpp>
 #include <pax/doctest.hpp>
 
 
@@ -21,7 +21,8 @@ namespace pax::test {
 
 	template< typename Algo, poly::floating F, std::size_t N >
 	void out( const Polynomial< Algo, F, N > & p_ ) {
-		std::cerr << p_ << ( Algo::odd_coeffs_only ? ", odd" : Algo::even_coeffs_only ? ", even" : ", odd+even" ) << '\n';
+		std::cerr << p_ << ( poly:: is_odd_coeffs< Algo > ? " odd"  : "" )
+						<< ( poly::is_even_coeffs< Algo > ? " even" : "" ) << '\n';
 	}
 
 

@@ -3,176 +3,240 @@
 
 #pragma once
 #include "polynomial.hpp"
+#include <numeric>
 
 
 namespace pax::poly {
 
-	template< std::size_t N >	using  horner_even_or_odd = Horner< ( N & 1u ), !( N & 1u ) >;
-	template< std::size_t N, poly::floating X >	constexpr auto shapiro( const int alternative_ );
-	template< std::size_t N, poly::floating X >	constexpr auto Touchard();
+	template< std::size_t N, floating X >	constexpr auto shapiro( const int alternative_ );
+	template< std::size_t N, floating X >	constexpr auto Touchard();
+
+	struct Fraction {
+		using LL  = long long;
+		LL			num, den;
+
+		constexpr Fraction( const LL n = 0, const LL d = 1 ) {
+			auto			g = std::gcd( n, d );
+			if( d < 0 )		g = -g;
+			num				  = n / g;
+			den				  = d / g;
+		}
+
+		template< floating F >
+		explicit constexpr operator F()				const noexcept	{	return F( num )/den;								}
+		constexpr Fraction operator+( Fraction b )	const noexcept	{	return	{ num * b.den + b.num * den, den * b.den };	}
+		constexpr Fraction operator-( Fraction b )	const noexcept	{	return	{ num * b.den - b.num * den, den * b.den };	}
+		constexpr Fraction operator*( Fraction b )	const noexcept	{	return	{ num * b.num, den * b.den };				}
+		constexpr Fraction operator/( Fraction b )	const noexcept	{	return	{ num * b.den, den * b.num };				}
+		constexpr Fraction operator+( LL n )		const noexcept	{	return	{ num + n * den, den };						}
+		constexpr Fraction operator-( LL n )		const noexcept	{	return	{ num - n * den, den };						}
+		constexpr Fraction operator*( LL n )		const noexcept	{	return	{ num * n, den };							}
+		constexpr Fraction operator/( LL n )		const noexcept	{	return	{ num, den * n };							}
+	};
+
+	using pax::polynomial;
+	
+	template< typename Algo = horner_default, floating F = double, std::size_t N >
+	constexpr auto polynomial( const std::array< Fraction, N > & arr_ ) noexcept {
+		Polynomial< horner_default, F, N >		res;
+		for( std::size_t i{}; i<N; ++i )		res[ i ] = F( arr_[ i ] );
+		return res;
+	}
 
 
 	/// A polynomial with all coefficients equal to c_.
-	template< std::size_t N, poly::floating X >
+	template< std::size_t N, floating X >
 	constexpr auto All_one( const X c_ ) {
-		Polynomial< horner_fma, std::decay_t< X >, N >	res;
+		Polynomial< horner_default, std::decay_t< X >, N >	res;
 		res.fill( c_ );
 		return res;
 	};
 
 	/// A polynomial with all coefficients equal to 1.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto all_one		  = All_one< N, X >( 1 );
 	
 	/// c_*x^N, a polynomial with all coefficients equal to zero, except c_*x^N.
-	template< std::size_t N, poly::floating X >
+	template< std::size_t N, floating X >
 	constexpr auto High_one( const X c_ ) {
-		Polynomial< horner_even_or_odd< ( N+1 ) >, std::decay_t< X >, N+1 >	res{};
+		using even_or_odd = std::conditional_t< N & 1u, what_odd_coeffs< horner_default >::type, what_even_coeffs< horner_default >::type >;
+		Polynomial< even_or_odd, std::decay_t< X >, N+1 >	res{};
 		res.back() = c_;
 		return res;
 	};
 
 	/// x^N, a polynomial with all coefficients equal to zero, except x^N.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto high_one		  = High_one< N, X >( 1 );
 	
 	/// Abel polynomials: https://en.wikipedia.org/wiki/Abel_polynomials
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto abel( const std::size_t a ) {
-		if constexpr( N == 0 )			return high_one< 0, X >;
+		if constexpr( N == 0 )						return high_one< 0, X >;
 		else {
-			Polynomial< horner_fma, X, N+1 >	res{};
-			res[ 1 ]						  = 1;
+			Polynomial< horner_default, X, N+1 >	res{};
+			res[ 1 ]							  = 1;
 			for( std::size_t j=2; j<N+1; ++j )
 				for( std::size_t i=j; i>0; --i )
-					res[ i ]				  = res[ i - 1 ] - a*N*res[ i ];
+					res[ i ]					  = res[ i - 1 ] - a*N*res[ i ];
 			return res;
 		}
 	};
+
+
+	/// Bernoulli polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
+	template< std::size_t N, typename X >
+	constexpr auto Bernoulli() noexcept {
+	    if constexpr( N == 0 )						return std::array< Fraction, 1 >{{ 1 }};
+		else {
+			using									LL  = Fraction::LL;
+			constexpr auto 							p0 = Bernoulli< N-1, X >();
+			std::array< Fraction, N+1 >	 			p{};
+			for( LL k = 1; k <= int( N ); ++k )		p[ 0 ] = p[ 0 ] - ( p[ k ] = ( p0[ k-1 ]*N )/k )/( k+1 );
+			return p;
+		}
+	}
+	template< std::size_t N, floating X = double >
+	constexpr auto bernoulli	  = polynomial< horner_default, X >( Bernoulli< N, X >() );
 	
 	/// Bessel polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto bessel		  = shift< 1 >( ( (N<<1) - 1 )*bessel< N-1, X > ) + bessel< N-2, X >;
-	template< poly::floating X >	constexpr auto bessel< 0, X > = all_one< 1, X >;
-	template< poly::floating X >	constexpr auto bessel< 1, X > = all_one< 2, X >;
+	template< floating X >	constexpr auto bessel< 0, X > = all_one< 1, X >;
+	template< floating X >	constexpr auto bessel< 1, X > = all_one< 2, X >;
 
 	/// Bessel reversed polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto bessel_reversed = ( (N<<1) - 1 )*bessel_reversed< N-1, X > + shift< 2 >( bessel_reversed< N-2, X > );
-	template< poly::floating X >	constexpr auto bessel_reversed< 0, X > = all_one< 1, X >;
-	template< poly::floating X >	constexpr auto bessel_reversed< 1, X > = all_one< 2, X >;
+	template< floating X >	constexpr auto bessel_reversed< 0, X > = all_one< 1, X >;
+	template< floating X >	constexpr auto bessel_reversed< 1, X > = all_one< 2, X >;
 
 	/// Chebyshev polynomials of the first kind: https://en.wikipedia.org/wiki/Chebyshev_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto chebyshev1	  = shift< 1 >( 2*chebyshev1< N-1, X > ) - chebyshev1< N-2, X >;
-	template< poly::floating X >	constexpr auto chebyshev1< 0, X > = high_one< 0, X >;
-	template< poly::floating X >	constexpr auto chebyshev1< 1, X > = high_one< 1, X >;
+	template< floating X >	constexpr auto chebyshev1< 0, X > = high_one< 0, X >;
+	template< floating X >	constexpr auto chebyshev1< 1, X > = high_one< 1, X >;
 
 	/// Chebyshev polynomials of the second kind: https://en.wikipedia.org/wiki/Chebyshev_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto chebyshev2	  = shift< 1 >( 2*chebyshev2< N-1, X > ) - chebyshev2< N-2, X >;
-	template< poly::floating X >	constexpr auto chebyshev2< 0, X > = high_one< 0, X >;
-	template< poly::floating X >	constexpr auto chebyshev2< 1, X > = High_one< 1, X >( 2 );
+	template< floating X >	constexpr auto chebyshev2< 0, X > = high_one< 0, X >;
+	template< floating X >	constexpr auto chebyshev2< 1, X > = High_one< 1, X >( 2 );
 
 	/// Dickson polynomials of the first kind: https://en.wikipedia.org/wiki/Dickson_polynomial
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto dickson1( const X a ) noexcept {
 		if      constexpr( N == 0 )	return polynull< X >;
 		else if constexpr( N == 1 )	return high_one< 1, X >;
-		else if constexpr( N == 2 )	return polynomial< horner_fma_even, X >( -2*a, 0, 1 );
+		else if constexpr( N == 2 )	return polynomial< what_even_coeffs< horner_default >::type, X >( -2*a, 0, 1 );
 		else						return shift< 1 >( dickson1< N-1, X >( a ) ) - a*dickson1< N-2, X >( a );
 	}
 
 	/// Dickson polynomials of the seconnd kind: https://en.wikipedia.org/wiki/Dickson_polynomial
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto dickson2( const X a ) noexcept {
 		if      constexpr( N == 0 )	return high_one< 0, X >;
 		else if constexpr( N == 1 )	return high_one< 1, X >;
 		else						return shift< 1 >( dickson2< N-1, X >( a ) ) - a*dickson2< N-2, X >( a );
 	}
 
+	/// Euler polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
+	template< std::size_t N, typename X = double >
+	constexpr auto Euler() {
+		constexpr auto				bern = Bernoulli< N+1, X >();
+		constexpr X					pre  = X( 2 )/( N+1 );
+		static_assert( N < 64, "Not yet implemented for N >= 64." );
+		X							twos = ( 1u << N )*pre*4;
+		// X							twos = std::ldexp( X( 1 ), N+2 )*pre;
+		Polynomial< horner_default, X, N+1 >	res{};
+		for( std::size_t i{}; i<=N; ++i )		res[ i ] = X( bern[ i ] )*( pre - ( twos *= 0.5 ) );
+		return res;
+	}
+	template< std::size_t N, floating X = double >
+	constexpr auto euler		  = Euler< N, X >();
+
 	/// Fibonacci polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto fibonacci	  = shift< 1 >( fibonacci< N-1, X > ) + fibonacci< N-2, X >;
-	template< poly::floating X >	constexpr auto fibonacci< 0, X > = polynull< X >;
-	template< poly::floating X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
-	template< poly::floating X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
+	template< floating X >	constexpr auto fibonacci< 0, X > = polynull< X >;
+	template< floating X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
+	template< floating X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
 
 	/// Probabilist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto hermite1		  = shift< 1 >( hermite1< N-1, X > ) - (N-1)*hermite1< N-2, X >;
-	template< poly::floating X >	constexpr auto hermite1< 0, X > = high_one< 0, X >;
-	template< poly::floating X >	constexpr auto hermite1< 1, X > = high_one< 1, X >;
+	template< floating X >	constexpr auto hermite1< 0, X > = high_one< 0, X >;
+	template< floating X >	constexpr auto hermite1< 1, X > = high_one< 1, X >;
 
 	/// Physicist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto hermite2		  = shift< 1 >( 2*hermite2< N-1, X > ) - 2*(N-1)*hermite2< N-2, X >;
-	template< poly::floating X >	constexpr auto hermite2< 0, X > = high_one< 0, X >;
-	template< poly::floating X >	constexpr auto hermite2< 1, X > = High_one< 1, X >( 2 );
+	template< floating X >	constexpr auto hermite2< 0, X > = high_one< 0, X >;
+	template< floating X >	constexpr auto hermite2< 1, X > = High_one< 1, X >( 2 );
 
 	/// Jacobi polynomials: https://en.wikipedia.org/wiki/Jacobi_polynomials
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto jacobi( const X alpha, const X beta ) noexcept {
 		if      constexpr( N == 0 )	return high_one< 0, X >;
-		else if constexpr( N == 1 )	return polynomial< horner_fma, X >( (alpha-beta)*0.5, 1 + (alpha+beta)*0.5 );
+		else if constexpr( N == 1 )	return polynomial< horner_default, X >( (alpha-beta)*0.5, 1 + (alpha+beta)*0.5 );
 		else {
 			const X	a = N + alpha, b = N + beta, c = a + b;
-			return ( jacobi< N-1, X >( alpha, beta ) *(c-1)*polynomial< horner_fma, X >( (alpha-beta)*(c-2*N), c*(c-2) )
+			return ( jacobi< N-1, X >( alpha, beta ) *(c-1)*polynomial< horner_default, X >( (alpha-beta)*(c-2*N), c*(c-2) )
 				   - jacobi< N-2, X >( alpha, beta ) *2*(a-1)*(b-1)*c )/( 2*(c-2)*N*(c-N) );
 		}
 	}
 
 	/// Generalized Laguerre polynomials: https://en.wikipedia.org/wiki/Laguerre_polynomials
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto laguerre_generalized( const X a ) noexcept {
 		if      constexpr( N == 0 )	return high_one< 0, X >;
-		else if constexpr( N == 1 )	return polynomial< horner_fma, X >( 1 + a, -1 );
+		else if constexpr( N == 1 )	return polynomial< horner_default, X >( 1 + a, -1 );
 		else {
-			return (  laguerre_generalized< N-1, X >( a ) * polynomial< horner_fma, X >( ( N << 1 ) - 1 + a, -1 )
+			return (  laguerre_generalized< N-1, X >( a ) * polynomial< horner_default, X >( ( N << 1 ) - 1 + a, -1 )
 			  		- laguerre_generalized< N-2, X >( a ) * ( N - 1 + a ) )/N;
 		}
 	}
 
 	/// Laguerre polynomials: https://en.wikipedia.org/wiki/Laguerre_polynomials
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto laguerre		  = laguerre_generalized< N, X >( X{} );
 
 	/// Legendre polynomials: https://en.wikipedia.org/wiki/Legendre_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto legendre		  = ( shift< 1 >( ( 2*N-1 )*legendre< N-1, X > ) - ( N-1 )*legendre< N-2, X > )/N;
-	template< poly::floating X >	constexpr auto legendre< 0, X > = high_one< 0, X >;
-	template< poly::floating X >	constexpr auto legendre< 1, X > = high_one< 1, X >;
+	template< floating X >	constexpr auto legendre< 0, X > = high_one< 0, X >;
+	template< floating X >	constexpr auto legendre< 1, X > = high_one< 1, X >;
 
 	/// Lucas polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto lucas		  = shift< 1 >( lucas< N-1, X > ) + lucas< N-2, X >;
-	template< poly::floating X >	constexpr auto lucas< 0, X > = High_one< 0, X >( 2 );
-	template< poly::floating X >	constexpr auto lucas< 1, X > = high_one< 1, X >;
+	template< floating X >	constexpr auto lucas< 0, X > = High_one< 0, X >( 2 );
+	template< floating X >	constexpr auto lucas< 1, X > = high_one< 1, X >;
 
 	/// Shapiro polynomials of the first kind: https://en.wikipedia.org/wiki/Shapiro_polynomials
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto shapiro1		  = shapiro< N, X >(  1 );
 
 	/// Shapiro polynomials of the second kind: https://en.wikipedia.org/wiki/Shapiro_polynomials
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto shapiro2		  = shapiro< N, X >( -1 );
 
-	template< std::size_t N, poly::floating X >
+	template< std::size_t N, floating X >
 	constexpr auto shapiro( const int alternative_ ) {
 		constexpr std::size_t 		Sz = std::size_t( 1u ) << N;
 		if      constexpr( N == 0 )	return polynull< X >;
-		else if constexpr( N == 1 )	return polynomial< horner_fma, X >( 1, alternative_ );
+		else if constexpr( N == 1 )	return polynomial< horner_default, X >( 1, alternative_ );
 		else {
-			auto res			  = Polynomial< horner_fma, X, Sz >();
+			auto res			  = Polynomial< horner_default, X, Sz >();
 			res[ 0 ]			  = res[ 1 ] = res[ 2 ] = 1;
 			res[ 3 ]			  = -1;
 			std::size_t half	  = 2u;
@@ -188,10 +252,10 @@ namespace pax::poly {
 	};
 
 	/// Touchard polynomials: https://en.wikipedia.org/wiki/Touchard_polynomials
-	template< std::size_t N, poly::floating X = double >
+	template< std::size_t N, floating X = double >
 	constexpr auto touchard		  = Touchard< N, X >();
 
-	template< std::size_t N, poly::floating X >
+	template< std::size_t N, floating X >
 	constexpr auto Touchard() {
 		if      constexpr( N == 0 )		return polynull< X >;
 		else if constexpr( N == 1 )		return high_one< 1, X >;
@@ -202,7 +266,7 @@ namespace pax::poly {
 	};
 
 	/// Wilkinsons polynomial: https://en.wikipedia.org/wiki/Wilkinson%27s_polynomial
-	constexpr auto wilkinsons	  = polynomial< horner_fma >( 
+	constexpr auto wilkinsons	  = polynomial< horner_default >( 
 		  2'432'902'008'176'640'000.0L, -8752'948'036'761'600'000.0L, 13803'759'753'640'704'000.0L,
 		-12'870'931'245'150'988'800.0L,  8037'811'822'645'051'776.0L, -3599'979'517'947'607'200.0L, 
 		  1'206'647'803'780'373'360.0L,  -311'333'643'161'390'640.0L,    63'030'812'099'294'896.0L, 
@@ -219,6 +283,11 @@ namespace pax::poly::test {
 		static_assert( !abel< 6 >( 1 ).every_2nd_coeff );
 		static_assert( abel< 6 >( 2 ) == polynomial( 0.0, -248832, 103680, -17280, 1440, -60, 1 ) );
 		static_assert( abel< 6 >( 2 )( 1 ) == -161051 );
+	}
+	namespace bernoulli_ {
+		static_assert( !bernoulli< 6 >.every_2nd_coeff );
+		static_assert(  bernoulli< 6 >		== polynomial( 1.0/42, 0, -1.0/2, 0, 5.0/2, -3, 1 ) );
+		static_assert(  bernoulli< 6 >( 1 )	== 1.0/42 );
 	}
 	namespace bessel_ {
 		static_assert( !bessel< 5 >.every_2nd_coeff );
@@ -283,6 +352,12 @@ namespace pax::poly::test {
 		static_assert( dickson2< 4 >( a ).every_2nd_coeff );
 		static_assert( dickson2< 4 >( a ) == polynomial( a*a, 0, -3.0*a, 0, 1 ) );
 		static_assert( dickson2< 4 >( a )( 1 ) == a*a + 0 + -3.0*a + 0 + 1 );
+	}
+	namespace euler_ {
+		static_assert( !euler< 6 >.every_2nd_coeff );
+		static_assert(  euler< 6 >			== polynomial( 0, -3, 0, 5, 0, -3, 1 ) );
+		static_assert(  euler< 6 >(  1 )	== 0 );
+		static_assert(  euler< 6 >( -1 )	== 2 );
 	}
 	namespace fibonacci_ {
 		static_assert( fibonacci< 5 >.every_2nd_coeff );

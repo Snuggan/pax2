@@ -21,10 +21,6 @@
 #include <format>
 
 
-// Todo
-// - Check what happens when shifting, multiplying, or dividing by a polynull.
-
-
 namespace pax {
 	namespace poly {
 		template< typename ... F >	concept floating	= ( std::floating_point < std::decay_t< F > > && ... );
@@ -34,19 +30,21 @@ namespace pax {
 		template< typename A >	struct what_even_coeffs;
 		template< typename A >	struct what_odd_coeffs;
 
-		template< typename A >	constexpr bool is_all_coeffs			=	std::is_same_v< A, typename what_all_coeffs< A >::type >;
-		template< typename A >	constexpr bool is_even_coeffs			=	is_all_coeffs< A > || std::is_same_v< A, typename what_even_coeffs< A >::type >;
-		template< typename A >	constexpr bool is_odd_coeffs			=	is_all_coeffs< A > || std::is_same_v< A, typename what_odd_coeffs< A >::type >;
-		template< typename A >	constexpr bool is_every_2nd_coeff_v		=	1 == is_even_coeffs< A > + is_odd_coeffs< A >;
+		template< typename A >	constexpr bool is_all_coeffs  =	std::is_same_v< A, typename  what_all_coeffs< A >::type >;
+		template< typename A >	constexpr bool is_even_coeffs =	std::is_same_v< A, typename what_even_coeffs< A >::type > 
+																|| is_all_coeffs< A >;
+		template< typename A >	constexpr bool is_odd_coeffs  =	std::is_same_v< A, typename  what_odd_coeffs< A >::type > 
+																|| is_all_coeffs< A >;
+		template< typename A >	constexpr bool is_every_2nd_coeff_v	= ( is_even_coeffs< A > + is_odd_coeffs< A > == 1 );
 
 		/// Change odd for even and vice versa.
 		template< std::size_t n, typename Algo >
 		class flip_even_and_odd {
 			static_assert( n != std::dynamic_extent, "You need to rethink..." );
 			template< bool, bool >	struct meta;
-			template< typename Meta, int i >			struct flip		{	using type = what_all_coeffs < Algo >::type;	};
-			template< int i >	struct flip< meta< true, false >, i >	{	using type = what_even_coeffs< Algo >::type;	};
-			template< int i >	struct flip< meta< false, true >, i >	{	using type = what_odd_coeffs < Algo >::type;	};
+			template< typename Meta, int i >			struct flip		:	what_all_coeffs < Algo > {};
+			template< int i >	struct flip< meta< true, false >, i >	:	what_even_coeffs< Algo > {};
+			template< int i >	struct flip< meta< false, true >, i >	:	what_odd_coeffs < Algo > {};
 		public:
 			using type   = flip< std::conditional_t< n & 1,	meta< is_odd_coeffs< Algo >, is_even_coeffs< Algo > >, 
 															meta< is_even_coeffs< Algo >, is_odd_coeffs< Algo > > >, 42 >::type;
@@ -88,7 +86,7 @@ namespace pax {
 			const auto xx		  = every_2nd_coeff ? x_*x_ : x_;	// Optimisation when enery 2nd coeff is zero.
 			if 		constexpr( N <= 0+odd_coeffs_only )	return {};
 			else if constexpr( N != std::dynamic_extent ) {
-				static constexpr auto	NN = N - ( every_2nd_coeff && ( ( N & 1u ) == odd_coeffs_only ) );
+				constexpr auto NN = N - ( every_2nd_coeff && ( ( N & 1u ) == odd_coeffs_only ) );
 				res				  = quick< NN >( std::span< F, NN >{ p_.data(), NN }, xx );
 			} else {												// If every_2nd_coeff, p_.end() might be out of sync...
 				auto	itr		  = p_.end() - ( every_2nd_coeff && ( ( p_.size() & 1u ) == odd_coeffs_only ) );
@@ -105,6 +103,7 @@ namespace pax {
 	using horner_fma	  = Horner<  true,  true >;		///< Quick Horner algorithm using fma, if available.
 	using horner_fma_even = Horner<  true, false >;		///< Quicker, use this when odd coeffs may be ignored.
 	using horner_fma_odd  = Horner< false,  true >;		///< Quicker, use this when even coeffs may be ignored.
+	using horner_default  = horner_fma;
 
 	namespace poly {
 		template< bool E, bool O >	struct what_all_coeffs	< Horner< E, O > >	{	using type = horner_fma;		};
@@ -114,7 +113,7 @@ namespace pax {
 
 
 	/// Implements a polynomial that uses Algo to calculate the polynomial for a given x.
-	template< typename Algo = horner_fma, poly::floating F = double, std::size_t N = std::dynamic_extent >
+	template< typename Algo = horner_default, poly::floating F = double, std::size_t N = std::dynamic_extent >
 	struct Polynomial : public std::conditional_t< N == std::dynamic_extent,
 		std::vector< std::decay_t< F > >, std::array< std::decay_t< F >, N > >
 	{
@@ -159,10 +158,10 @@ namespace pax {
 
 	/// An empty polynomial, same as all coefficients are zero.
 	template< poly::floating X = double >
-	constexpr auto polynull  = Polynomial< horner_fma_even, X, 0 >{};
+	constexpr auto polynull  = Polynomial< poly::what_even_coeffs< horner_default >::type, X, 0 >{};
 
 	/// Returns a Polynomial< Algo, ... > of size sizeof...( Args ) from a bunch of arithmetic values.
-	template< typename Algo = horner_fma, poly::floating min_type = float, poly::arithmetic... Args >
+	template< typename Algo = horner_default, poly::floating min_type = float, poly::arithmetic... Args >
 	[[nodiscard]] constexpr auto polynomial( Args && ...args_ ) 							noexcept		{
 		static constexpr std::size_t N = sizeof...( Args );
 		using F = std::decay_t< std::common_type_t< min_type, Args... > >;
@@ -171,7 +170,7 @@ namespace pax {
 	}
 
 	/// Returns a Polynomial< Algo, ... > of size sp_.size() with the contents of sp_.
-	template< typename Algo = horner_fma, poly::floating F, std::size_t N >
+	template< typename Algo = horner_default, poly::floating F, std::size_t N >
 	[[nodiscard]] constexpr auto polynomial( const std::span< F, N > sp_ ) 					noexcept		{
 		auto res = Polynomial< Algo, std::decay_t< F >, N >{};
 		if constexpr( N == std::dynamic_extent )		res.resize( sp_.size() );
@@ -180,7 +179,7 @@ namespace pax {
 	}
 
 	/// Returns a Polynomial< Algo, ... > of statical size N with the contents of arr_.
-	template< typename Algo = horner_fma, std::size_t N, poly::floating F >
+	template< typename Algo = horner_default, std::size_t N, poly::floating F >
 	[[nodiscard]] constexpr auto polynomial( F( & arr_ )[ N ] ) 							noexcept		{
 		return polynomial< Algo >( std::span< const F, N >{ arr_, N } );
 	}
@@ -250,9 +249,9 @@ namespace pax {
 					typename Algo1, poly::floating X1, std::size_t N1, std::size_t N >
 		class merge_mul_div { 
 			template< bool, bool >	struct meta;
-			template< typename Meta0, typename Meta1 >			struct mul_div	{	using type = what_all_coeffs < Algo0 >::type;	};
-			template< bool A >	struct mul_div< meta< A, !A >, meta<  A, !A > >	{	using type = what_even_coeffs< Algo0 >::type;	};
-			template< bool A >	struct mul_div< meta< A, !A >, meta< !A,  A > >	{	using type = what_odd_coeffs < Algo0 >::type;	};
+			template< typename Meta0, typename Meta1 >			struct mul_div	: what_all_coeffs < Algo0 > {};
+			template< bool A >	struct mul_div< meta< A, !A >, meta<  A, !A > >	: what_even_coeffs< Algo0 > {};
+			template< bool A >	struct mul_div< meta< A, !A >, meta< !A,  A > >	: what_odd_coeffs < Algo0 > {};
 			using mul_div_t   = mul_div<	meta< is_even_coeffs< Algo0 >, is_odd_coeffs< Algo0 > >, 
 											meta< is_even_coeffs< Algo1 >, is_odd_coeffs< Algo1 > > >::type;
 		public:
@@ -382,8 +381,9 @@ namespace pax {
 
 	/// Division.
 	/// "A Generalization of Synthetic Division and A General Theorem of Division of Polynomials", by Lianghuo Fan.
-	template< typename Algo0, poly::floating X0, std::size_t N0, 
-			  typename Algo1, poly::floating X1, std::size_t N1 >
+	template<	typename Algo0, poly::floating X0, std::size_t N0, 
+				typename Algo1, poly::floating X1, std::size_t N1 >
+		requires( ( ( N0 >= N1 ) || ( N1 == std::dynamic_extent ) ) && ( N1 > 0 ) )
 	[[nodiscard]] constexpr auto operator/(
 		const Polynomial< Algo0, X0, N0 >	  & p0_,
 		const Polynomial< Algo1, X1, N1 >	  & p1_
@@ -608,8 +608,6 @@ namespace pax::poly::test {
 	namespace poly::division_ {
 		constexpr auto p2			  = polynomial( 1.0, 2, 5 );
 		constexpr auto pp			  = p * p2;
-		// static_assert( pp / polynull<> == polynull<> );
-		// static_assert( polynull<> / pp == polynull<> );
 		static_assert( pp / polynomial( 1.0 ) == pp );
 		static_assert( pp / p2 == p );
 		static_assert( p / 2 == polynomial( 0.5, 1, 1.5, 2, 2.5 ) );
