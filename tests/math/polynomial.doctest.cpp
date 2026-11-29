@@ -39,6 +39,16 @@ namespace pax::test {
 			+	!check_output( polynomial( 1., 0 ),						"1" )
 			+	!check_output( polynomial(-1., 2, 3, -4, 5, 1, -1 ),	"-1 + 2x + 3x^2 - 4x^3 + 5x^4 + x^5 - x^6" )
 		);
+		
+		constexpr auto	p  = polynomial( 1.0, 0, 2 );
+		constexpr auto	q  = polynomial( 3.0, 1 );
+		constexpr auto	pq = p( q );
+		constexpr auto	pq2 = poly::high_one< 0 > + 2*q*q;
+		out( p );
+		out( q );
+		std::cerr << pq( 2 )     << " -- ";		out( pq );
+		std::cerr << p( q( 2 ) ) << " -- p( q( 2 ) )\n";
+		std::cerr << pq2( 2 )    << " -- ";		out( pq2 );
 	}
 
 }	// namespace pax

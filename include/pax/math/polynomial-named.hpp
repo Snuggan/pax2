@@ -101,27 +101,27 @@ namespace pax::poly {
 	
 	/// Bessel polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
 	template< std::size_t N, floating X = double >
-	constexpr auto bessel		  = shift< 1 >( ( (N<<1) - 1 )*bessel< N-1, X > ) + bessel< N-2, X >;
+	constexpr auto bessel		  = ( ( (N<<1) - 1 )*bessel< N-1, X > ).template shift< 1 >() + bessel< N-2, X >;
 	template< floating X >	constexpr auto bessel< 0, X > = all_one< 1, X >;
 	template< floating X >	constexpr auto bessel< 1, X > = all_one< 2, X >;
 
 	/// Bessel reversed polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
 	template< std::size_t N, floating X = double >
-	constexpr auto bessel_reversed = ( (N<<1) - 1 )*bessel_reversed< N-1, X > + shift< 2 >( bessel_reversed< N-2, X > );
+	constexpr auto bessel_reversed = ( (N<<1) - 1 )*bessel_reversed< N-1, X > + bessel_reversed< N-2, X >.template shift< 2 >();
 	template< floating X >	constexpr auto bessel_reversed< 0, X > = all_one< 1, X >;
 	template< floating X >	constexpr auto bessel_reversed< 1, X > = all_one< 2, X >;
 
 	/// Chebyshev polynomials of the first kind: https://en.wikipedia.org/wiki/Chebyshev_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 	template< std::size_t N, floating X = double >
-	constexpr auto chebyshev1	  = shift< 1 >( 2*chebyshev1< N-1, X > ) - chebyshev1< N-2, X >;
+	constexpr auto chebyshev1	  = 2*chebyshev1< N-1, X >.template shift< 1 >() - chebyshev1< N-2, X >;
 	template< floating X >	constexpr auto chebyshev1< 0, X > = high_one< 0, X >;
 	template< floating X >	constexpr auto chebyshev1< 1, X > = high_one< 1, X >;
 
 	/// Chebyshev polynomials of the second kind: https://en.wikipedia.org/wiki/Chebyshev_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 	template< std::size_t N, floating X = double >
-	constexpr auto chebyshev2	  = shift< 1 >( 2*chebyshev2< N-1, X > ) - chebyshev2< N-2, X >;
+	constexpr auto chebyshev2	  = 2*chebyshev2< N-1, X >.template shift< 1 >() - chebyshev2< N-2, X >;
 	template< floating X >	constexpr auto chebyshev2< 0, X > = high_one< 0, X >;
 	template< floating X >	constexpr auto chebyshev2< 1, X > = High_one< 1, X >( 2 );
 
@@ -132,7 +132,7 @@ namespace pax::poly {
 		if      constexpr( N == 0 )	return polynull< X >;
 		else if constexpr( N == 1 )	return high_one< 1, X >;
 		else if constexpr( N == 2 )	return polynomial< what_even_coeffs< horner_default >::type, X >( -2*a, 0, 1 );
-		else						return shift< 1 >( dickson1< N-1, X >( a ) ) - a*dickson1< N-2, X >( a );
+		else						return dickson1< N-1, X >( a ).template shift< 1 >() - a*dickson1< N-2, X >( a );
 	}
 
 	/// Dickson polynomials of the seconnd kind: https://en.wikipedia.org/wiki/Dickson_polynomial
@@ -141,7 +141,7 @@ namespace pax::poly {
 	constexpr auto dickson2( const X a ) noexcept {
 		if      constexpr( N == 0 )	return high_one< 0, X >;
 		else if constexpr( N == 1 )	return high_one< 1, X >;
-		else						return shift< 1 >( dickson2< N-1, X >( a ) ) - a*dickson2< N-2, X >( a );
+		else						return dickson2< N-1, X >( a ).template shift< 1 >() - a*dickson2< N-2, X >( a );
 	}
 
 	/// Euler polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
@@ -162,7 +162,7 @@ namespace pax::poly {
 	/// Fibonacci polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 	template< std::size_t N, floating X = double >
-	constexpr auto fibonacci	  = shift< 1 >( fibonacci< N-1, X > ) + fibonacci< N-2, X >;
+	constexpr auto fibonacci	  = fibonacci< N-1, X >.template shift< 1 >() + fibonacci< N-2, X >;
 	template< floating X >	constexpr auto fibonacci< 0, X > = polynull< X >;
 	template< floating X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
 	template< floating X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
@@ -170,14 +170,14 @@ namespace pax::poly {
 	/// Probabilist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 	template< std::size_t N, floating X = double >
-	constexpr auto hermite1		  = shift< 1 >( hermite1< N-1, X > ) - (N-1)*hermite1< N-2, X >;
+	constexpr auto hermite1		  = hermite1< N-1, X >.template shift< 1 >() - (N-1)*hermite1< N-2, X >;
 	template< floating X >	constexpr auto hermite1< 0, X > = high_one< 0, X >;
 	template< floating X >	constexpr auto hermite1< 1, X > = high_one< 1, X >;
 
 	/// Physicist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 	template< std::size_t N, floating X = double >
-	constexpr auto hermite2		  = shift< 1 >( 2*hermite2< N-1, X > ) - 2*(N-1)*hermite2< N-2, X >;
+	constexpr auto hermite2		  = 2*hermite2< N-1, X >.template shift< 1 >() - 2*(N-1)*hermite2< N-2, X >;
 	template< floating X >	constexpr auto hermite2< 0, X > = high_one< 0, X >;
 	template< floating X >	constexpr auto hermite2< 1, X > = High_one< 1, X >( 2 );
 
@@ -211,14 +211,14 @@ namespace pax::poly {
 	/// Legendre polynomials: https://en.wikipedia.org/wiki/Legendre_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 	template< std::size_t N, floating X = double >
-	constexpr auto legendre		  = ( shift< 1 >( ( 2*N-1 )*legendre< N-1, X > ) - ( N-1 )*legendre< N-2, X > )/N;
+	constexpr auto legendre		  = ( ( 2*N-1 )*legendre< N-1, X >.template shift< 1 >() - ( N-1 )*legendre< N-2, X > )/N;
 	template< floating X >	constexpr auto legendre< 0, X > = high_one< 0, X >;
 	template< floating X >	constexpr auto legendre< 1, X > = high_one< 1, X >;
 
 	/// Lucas polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 	/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 	template< std::size_t N, floating X = double >
-	constexpr auto lucas		  = shift< 1 >( lucas< N-1, X > ) + lucas< N-2, X >;
+	constexpr auto lucas		  = lucas< N-1, X >.template shift< 1 >() + lucas< N-2, X >;
 	template< floating X >	constexpr auto lucas< 0, X > = High_one< 0, X >( 2 );
 	template< floating X >	constexpr auto lucas< 1, X > = high_one< 1, X >;
 
@@ -261,7 +261,7 @@ namespace pax::poly {
 		else if constexpr( N == 1 )		return high_one< 1, X >;
 		else {
 			constexpr auto temp		  = Touchard< N-1, X >();
-			return shift< 1 >( temp + derivate( temp ) );
+			return ( temp + temp.derivate() ).template shift< 1 >();
 		}
 	};
 

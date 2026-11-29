@@ -114,17 +114,273 @@ namespace pax {
 
 	/// Implements a polynomial that uses Algo to calculate the polynomial for a given x.
 	template< typename Algo = horner_default, poly::floating F = double, std::size_t N = std::dynamic_extent >
-	struct Polynomial : public std::conditional_t< N == std::dynamic_extent,
+	class Polynomial : public std::conditional_t< N == std::dynamic_extent,
 		std::vector< std::decay_t< F > >, std::array< std::decay_t< F >, N > >
 	{
+		template< bool Addition, typename Algo_, poly::floating F_, std::size_t N_ >
+		[[nodiscard]] friend constexpr auto do_add_sub(
+			const Polynomial					  & p0_,
+			const Polynomial< Algo_, F_, N_ >	  & p1_
+		) noexcept {
+			// If Alg0 and Algo1 are the same, use it.
+			using Algo2 = std::conditional_t< std::is_same_v< Algo, Algo_ >, Algo, typename poly::what_all_coeffs< Algo >::type >;
+			Polynomial< Algo2, std::decay_t< std::common_type_t< F, F_ > >, std::max( N, N_ ) >	p{};
+			if constexpr( !p.is_static )			p.resize( std::max( p0_.size(), p1_.size() ) );
+
+			auto 									itr = p.begin();
+			std::copy( p0_.begin(), p0_.end(), itr );
+			if constexpr( Addition )				for( const auto x1 : p1_ )	*( itr++ ) += x1;
+			else									for( const auto x1 : p1_ )	*( itr++ ) -= x1;
+			return p;
+		}
+
+		template< typename Algo_, poly::floating F_, std::size_t N_, std::size_t N0 >
+		class mul_div_type { 
+			template< bool, bool >	struct meta;
+			template< typename Meta0, typename Meta1 >			struct mul_div	: poly::what_all_coeffs < Algo > {};
+			template< bool A >	struct mul_div< meta< A, !A >, meta<  A, !A > >	: poly::what_even_coeffs< Algo > {};
+			template< bool A >	struct mul_div< meta< A, !A >, meta< !A,  A > >	: poly::what_odd_coeffs < Algo > {};
+			using mul_div_t   = mul_div<	meta< poly::is_even_coeffs< Algo  >, poly::is_odd_coeffs< Algo  > >, 
+											meta< poly::is_even_coeffs< Algo_ >, poly::is_odd_coeffs< Algo_ > > >::type;
+		public:
+			using type		  = Polynomial<	mul_div_t, std::decay_t< std::common_type_t< F, F_ > >, 
+				 							( N != std::dynamic_extent && N_ != std::dynamic_extent ) ? N0 : std::dynamic_extent >;	
+		};
+
+	public:
 		static constexpr std::size_t extent	  = N;			///< Could be std::dynamic_extent.
 		static constexpr bool is_static		  = extent != std::dynamic_extent;
 		using algorithm						  = Algo;		///< Algorithm used to calculate a value at x.
 		static constexpr bool every_2nd_coeff = poly::is_every_2nd_coeff_v< algorithm >;
 
+		/// The polynomial's degree. Polynomials with zero or one item have degrre 0. 
+		[[nodiscard]] constexpr std::size_t degree()										const noexcept	{
+			auto	 itr  = this->end();
+			while( ( itr != this->begin() ) && !*( --itr ) );
+			return   itr -  this->begin();
+		}
+
 		/// Evaluate the polynomial at x_, using the algorithm Algo.
 		[[nodiscard]] constexpr F operator()( const F x_ )									const noexcept	{
 			return Algo::operator()( std::span< const F, N >( *this ), x_ );
+		}
+
+
+		template< std::size_t N0, typename Algoq, poly::floating Fq, std::size_t Nq,
+								  typename Algop, poly::floating Fp, std::size_t Np >
+		constexpr void shifter( 
+			Polynomial< Algoq, Fq, Nq >			  & q_, 
+			const Polynomial< Algop, Fp, Np >	  & p_ 
+		) const noexcept {
+			auto	ptr = q_.begin() + N0;
+			for( auto x : p_ ) {
+				*ptr		 += x;
+				*( --ptr )	 += x * this->operator[]( N0 );
+			}
+			if constexpr( N0 > Np ) shifter< N0-1 >( q_, p_ );
+		}
+
+		/// Create a new polynomial by replacing x by p_.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		[[nodiscard]] constexpr auto operator()( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
+			constexpr std::size_t 		N0 = ( N - 1 )*( N_ - 1 ) + 1;
+			Polynomial< Algo, F, N0 >	res{};
+			shifter< N0-1 >( res, p_ );
+			// res.front() += this->front();
+			return res;
+		}
+		
+
+		/// Add another polynomial to this one.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >						requires( N >= N_ )
+		constexpr auto & operator+=( const Polynomial< Algo_, F_, N_ > & p_ )				noexcept		{
+			if constexpr( !is_static )	this->resize( std::max( this->size(), p_.size() ) );
+			for( auto itr = this->begin(); const auto x : p_ )	*( itr++ ) += x;
+			return *this;
+		}
+
+		/// Add a scalar to this polynomial.
+		constexpr auto & operator+=( const F x_ )											noexcept		{
+			for( auto & x : *this )					x += x_;
+			return *this;
+		}
+
+		/// Add a polynomial to another.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		[[nodiscard]] friend constexpr auto operator+(
+			const Polynomial					  & p0_,
+			const Polynomial< Algo_, F_, N_ >	  & p1_
+		) noexcept {	return do_add_sub< true >( p0_, p1_ );		}
+
+		/// Add a polynomial and a scalar.
+		[[nodiscard]] friend constexpr auto operator+(
+			Polynomial								p_,
+			const std::type_identity_t< F >			x_
+		) noexcept {	return p_ += x_;							}
+
+		/// Add a polynomial and a scalar.
+		[[nodiscard]] friend constexpr auto operator+(
+			const std::type_identity_t< F >			x_,
+			const Polynomial					  & p_
+		) noexcept {	return p_ + x_;								}
+
+		/// Subtract another polynomial from this one.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >						requires( N >= N_ )
+		constexpr auto & operator-=( const Polynomial< Algo_, F_, N_ > & p_ )				noexcept		{
+			if constexpr( !is_static )	this->resize( std::max( this->size(), p_.size() ) );
+			for( auto itr = this->begin(); const auto x : p_ )	*( itr++ ) -= x;
+			return *this;
+		}
+
+		/// Subtract a scalar from this polynomial.
+		constexpr auto & operator-=( const F x_ )											noexcept		{
+			for( auto & x : *this )					x -= x_;
+			return *this;
+		}
+
+		/// Subtract a polynomial from another.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		[[nodiscard]] friend constexpr auto operator-(
+			const Polynomial					  & p0_,
+			const Polynomial< Algo_, F_, N_ >	  & p1_
+		) noexcept {	return do_add_sub< false >( p0_, p1_ );		}
+
+		/// Subtract a polynomial and a scalar.
+		[[nodiscard]] friend constexpr auto operator-(
+			const Polynomial					  & p_,
+			const std::type_identity_t< F >			x_
+		) noexcept {	return p_ + -x_;							}
+
+		/// Subtract a scalar and a polynomial.
+		[[nodiscard]] friend constexpr auto operator-(
+			const std::type_identity_t< F >			x_,
+			Polynomial								p_
+		) noexcept {
+			for( auto & x : p_ )					x = x_ - x;
+			return p_;
+		}
+
+		/// Multiply this polynomial by a scalar.
+		constexpr auto & operator*=( const F x_ ) 											noexcept		{
+			for( auto & x : *this )					x *= x_;
+			return *this;
+		}
+
+		/// Multiply two polunomials.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		[[nodiscard]] friend constexpr auto operator*(
+			const Polynomial					  & p0_,
+			const Polynomial< Algo_, F_, N_ >	  & p1_
+		) noexcept -> typename mul_div_type< Algo_, F_, N_, N + !N + N_ + !N_ - 1 >::type {
+			if( poly::is_every_2nd_coeff_v< Algo_ > && ( !poly::is_every_2nd_coeff_v< Algo > || ( p1_.size() < p0_.size() ) ) )
+				return p1_*p0_;						// It is more advantageous to do it in reverse order.
+			else {
+				typename mul_div_type< Algo_, F_, N_, N + !N + N_ + !N_ - 1 >::type		p{};
+				if constexpr( !p.is_static )		p.resize( p0_.size() + p1_.size() - 1 );
+				auto 								itr = p.begin();
+				for( const auto c0 : p0_ ) {
+					if( c0 ) {						// Skip zoro-valued coeffs.
+						for( const auto c1 : p1_ ) {
+							*itr = fma( c0, c1, *itr );
+							++itr;
+						}
+						itr -= p1_.size() - 1;
+					} else	++itr;
+				}
+				return p;
+			}
+		}
+
+		/// Multiply a polynomial by a scalar.
+		[[nodiscard]] friend constexpr auto operator*(
+			Polynomial								p_,
+			const std::type_identity_t< F >			x_
+		) noexcept {	return p_ *= x_;							}
+
+		/// Multiply a polynomial by a scalar.
+		[[nodiscard]] friend constexpr auto operator*(
+			const std::type_identity_t< F >			x_,
+			const Polynomial					  & p_
+		) noexcept {	return p_ * x_;								}
+
+		/// Divide this polynomial by a scalar.
+		constexpr auto & operator/=( const F x_ )											noexcept		{
+			for( auto & x : *this )				   x /= x_;
+			return *this;
+		}
+
+		/// Division.
+		/// "A Generalization of Synthetic Division and A General Theorem of Division of Polynomials", by Lianghuo Fan.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+			requires( ( ( N >= N_ ) || ( N_ == std::dynamic_extent ) ) && ( N_ > 0 ) )
+		[[nodiscard]] friend constexpr auto operator/(
+			const Polynomial					  & p0_,
+			const Polynomial< Algo_, F_, N_ >	  & p1_
+		) noexcept {
+			const std::size_t				d0	  = p0_.degree();
+			const std::size_t				d1	  = p1_.degree();
+			const std::size_t				d	  = d0 - d1;
+			typename mul_div_type< Algo_, F_, N_, N - N_ + 1 >::type	q{};
+			if constexpr( !q.is_static )			q.resize( d + 1 );
+			q[ d ]								  = p0_[ d0 ] / p1_[ d1 ];
+			for( std::size_t i=d; i>0; ) {
+				--i;
+				q[ i ]							  = p0_[ d1 + i ];
+				const std::size_t 			stop  = ( ( d < d1 ) || ( d0-i <= d1+d1 ) ) ? d-i : d1;
+				for( std::size_t j=1; j<=stop; ++j ) 
+					q[ i ] -= q[ i + j ]*p1_[ d1 - j ];
+				q[ i ] 							 /= p1_[ d1 ];
+			}
+			return q;
+		}
+
+		/// Divide a polynomial by a scalar.
+		[[nodiscard]] friend constexpr auto operator/(
+			Polynomial								p_,
+			const std::type_identity_t< F >			x_
+		) noexcept {	return p_ /= x_;							}
+
+		/// Shift the polynomial. Same as (but quicker than) multiplying by x^n.
+		template< int n >
+		[[nodiscard]] constexpr auto shift()												const noexcept	{
+			if constexpr( N == 0 )					return *this;
+			else {
+				static constexpr std::size_t 		N0 = !is_static ? N : std::max< int >( int( N ) + n, 0 );
+				using Algo2						  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
+				Polynomial< Algo2, F, N0 >			res{};
+				if constexpr( !res.is_static )		res.resize( std::max( this->size() + n, 0 ) );
+				if constexpr( n >= 0 )				std::copy( this->begin(),     this->end(), res.begin() + n );
+				else if( this->size() > -n )		std::copy( this->begin() - n, this->end(), res.begin()     );
+				return res;
+			}
+		}
+
+		/// Derivate a polynomial.
+		[[nodiscard]] constexpr auto derivate()												const noexcept	{
+			static constexpr std::size_t 			N0	  = !is_static ? std::dynamic_extent : N ? N - 1 : 0;
+			auto									res	  = Polynomial< poly::flip_even_and_odd_t< 1, Algo >, F, N0 >{};
+			if constexpr( !is_static )				if( this->size() )	res.resize( this->size() - 1 );
+
+			std::size_t 							i	  = 0;
+			auto									src	  = this->data();
+			for( auto & x : res )					x	  = *( ++src ) * ++i;
+			return res;
+		}
+
+		/// Integrate a polynomial.
+		[[nodiscard]] constexpr auto integrate( const F x_ = 0 )							const noexcept	{
+			if constexpr( N == 0 )					return *this;
+			else {
+				static constexpr std::size_t 		N0	  = !is_static ? std::dynamic_extent : N+1;
+				auto								res	  = Polynomial< poly::flip_even_and_odd_t< 1, Algo >, F, N0 >{};
+				if constexpr( !is_static )			res.resize( this->size() + 1 );
+
+				res.front()								  = x_;
+				std::size_t 						i	  = 0;
+				auto								dest  = res.data();
+				for( auto & x : *this )				*( ++dest ) = x/++i;
+				return res;
+			}
 		}
 
 		/// Compare two polynomials for equality.
@@ -146,15 +402,7 @@ namespace pax {
 															o_.   begin(),	o_.   begin() + deg1 + !   o_.empty() )
 				:	( this->empty() ? F{} : this->front() ) <=> ( o_.empty() ? F1{} : o_.front() );
 		}
-
-		/// The polynomial's degree. Polynomials with zero or one item have degrre 0. 
-		[[nodiscard]] constexpr std::size_t degree()										const noexcept	{
-			auto	 itr  = this->end();
-			while( ( itr != this->begin() ) && !*( --itr ) );
-			return   itr -  this->begin();
-		}
 	};	
-
 
 	/// An empty polynomial, same as all coefficients are zero.
 	template< poly::floating X = double >
@@ -171,7 +419,7 @@ namespace pax {
 
 	/// Returns a Polynomial< Algo, ... > of size sp_.size() with the contents of sp_.
 	template< typename Algo = horner_default, poly::floating F, std::size_t N >
-	[[nodiscard]] constexpr auto polynomial( const std::span< F, N > sp_ ) 					noexcept		{
+	[[nodiscard]] constexpr auto polynomial( const std::span< F, N > sp_ ) 				noexcept		{
 		auto res = Polynomial< Algo, std::decay_t< F >, N >{};
 		if constexpr( N == std::dynamic_extent )		res.resize( sp_.size() );
 		std::ranges::copy_n( sp_.data(), sp_.size(), res.data() );
@@ -185,6 +433,19 @@ namespace pax {
 	}
 
 
+	/// Stream the elements of a polynomial to out_.
+	template< typename Out, typename Algo, poly::floating F, std::size_t N >
+	Out & operator<<(
+		Out									  & out_, 
+		const Polynomial< Algo, F, N >		  & poly_ 
+	) {	return out_ << std::format( "{}", poly_ );							}
+
+	/// Stream the elements of sp_ to out_ as id sp_ was a polynomial of x.
+	template< typename Out, poly::floating F, std::size_t N >
+	Out & as_polynomial(
+		Out									  & out_, 
+		const std::span< F, N >					sp_ 
+	) {	return out_ << std::format( "{}", polynomial( sp_ ) );				}
 
 } namespace std {
 	template< typename Algo, pax::poly::floating F, std::size_t N >
@@ -208,258 +469,7 @@ namespace pax {
 			return formatter< string >::format( res.empty() ? std::format( "{}", F{} ) : res, ctx );
 		}
 	};
-
-} namespace pax {
-
-	/// Stream the elements of a polynomial to out_.
-	template< typename Out, typename Algo, poly::floating F, std::size_t N >
-	Out & operator<<(
-		Out									  & out_, 
-		const Polynomial< Algo, F, N >		  & poly_ 
-	) {	return out_ << std::format( "{}", poly_ );							}
-
-	/// Stream the elements of sp_ to out_ as id sp_ was a polynomial of x.
-	template< typename Out, poly::floating F, std::size_t N >
-	Out & as_polynomial(
-		Out									  & out_, 
-		const std::span< F, N >					sp_ 
-	) {	return out_ << std::format( "{}", polynomial( sp_ ) );				}
-
-
-	namespace poly {
-		template< bool Addition, typename Algo0, poly::floating X0, std::size_t N0, 
-								 typename Algo1, poly::floating X1, std::size_t N1 >
-		[[nodiscard]] constexpr auto do_add_sub(
-			const Polynomial< Algo0, X0, N0 >	  & p0_,
-			const Polynomial< Algo1, X1, N1 >	  & p1_
-		) noexcept {
-			// If Alg0 and Algo1 are the same, use it.
-			using Algo = std::conditional_t< std::is_same_v< Algo0, Algo1 >, Algo0, typename what_all_coeffs< Algo0 >::type >;
-			Polynomial< Algo, std::decay_t< std::common_type_t< X0, X1 > >, std::max( N0, N1 ) >	p{};
-			if constexpr( !p.is_static )			p.resize( std::max( p0_.size(), p1_.size() ) );
-
-			auto 									itr = p.begin();
-			std::copy( p0_.begin(), p0_.end(), itr );
-			if constexpr( Addition )				for( const auto x1 : p1_ )	*( itr++ ) += x1;
-			else									for( const auto x1 : p1_ )	*( itr++ ) -= x1;
-			return p;
-		}
-
-		template<	typename Algo0, poly::floating X0, std::size_t N0, 
-					typename Algo1, poly::floating X1, std::size_t N1, std::size_t N >
-		class merge_mul_div { 
-			template< bool, bool >	struct meta;
-			template< typename Meta0, typename Meta1 >			struct mul_div	: what_all_coeffs < Algo0 > {};
-			template< bool A >	struct mul_div< meta< A, !A >, meta<  A, !A > >	: what_even_coeffs< Algo0 > {};
-			template< bool A >	struct mul_div< meta< A, !A >, meta< !A,  A > >	: what_odd_coeffs < Algo0 > {};
-			using mul_div_t   = mul_div<	meta< is_even_coeffs< Algo0 >, is_odd_coeffs< Algo0 > >, 
-											meta< is_even_coeffs< Algo1 >, is_odd_coeffs< Algo1 > > >::type;
-		public:
-			using type		  = Polynomial<	mul_div_t, std::decay_t< std::common_type_t< X0, X1 > >, 
-				 							( N0 != std::dynamic_extent && N1 != std::dynamic_extent ) ? N : std::dynamic_extent >;	
-		};
-	}
-
-	/// Addition.
-	template< typename Algo0, poly::floating X0, std::size_t N0, 
-			  typename Algo1, poly::floating X1, std::size_t N1 >
-	[[nodiscard]] constexpr auto operator+(
-		const Polynomial< Algo0, X0, N0 >	  & p0_,
-		const Polynomial< Algo1, X1, N1 >	  & p1_
-	) noexcept {	return poly::do_add_sub< true >( p0_, p1_ );	}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto & operator+=(
-		Polynomial< Algo, X0, N0 >			  & p0_,
-		const std::type_identity_t< X0 >		x0_
-	) noexcept {
-		for( auto & x : p0_ )			   x += x0_;
-		return p0_;
-	}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto operator+(
-		Polynomial< Algo, X0, N0 >				p0_,
-		const std::type_identity_t< X0 >		x0_
-	) noexcept {	return p0_ += x0_;							}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto operator+(
-		const std::type_identity_t< X0 >		x0_,
-		const Polynomial< Algo, X0, N0 >	  & p0_
-	) noexcept {	return p0_ + x0_;							}
-
-	/// Subtraction.
-	template< typename Algo0, poly::floating X0, std::size_t N0, 
-			  typename Algo1, poly::floating X1, std::size_t N1 >
-	[[nodiscard]] constexpr auto operator-(
-		const Polynomial< Algo0, X0, N0 >	  & p0_,
-		const Polynomial< Algo1, X1, N1 >	  & p1_
-	) noexcept {	return poly::do_add_sub< false >( p0_, p1_ );	}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto & operator-=(
-		Polynomial< Algo, X0, N0 >			  & p0_,
-		const std::type_identity_t< X0 >		x0_
-	) noexcept {	return p0_ += -x0_;							}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto operator-(
-		const Polynomial< Algo, X0, N0 >	  & p0_,
-		const std::type_identity_t< X0 >		x0_
-	) noexcept {	return p0_ + -x0_;							}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto operator-(
-		const std::type_identity_t< X0 >		x0_,
-		Polynomial< Algo, X0, N0 >				p0_
-	) noexcept {
-		for( auto & x : p0_ )				x = x0_ - x;
-		return p0_;
-	}
-
-	/// Same as (but quicker) multiplying by x^n.
-	template< int n, typename Algo, poly::floating X, std::size_t N0 >
-	[[nodiscard]] constexpr auto shift( const Polynomial< Algo, X, N0 > & p_ )	noexcept	{
-		static constexpr std::size_t 		N = ( N0 == std::dynamic_extent ) ? N0 : std::max< int >( int( N0 ) + n, 0 );
-		using Algo2						  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
-		Polynomial< Algo2, X, N >			res{};
-		if constexpr( !res.is_static )		res.resize( std::max( p_.size() + n, 0 ) );
-		if constexpr( n >= 0 )				std::copy( p_.begin(),     p_.end(), res.begin() + n );
-		else if( p_.size() > -n )			std::copy( p_.begin() - n, p_.end(), res.begin()     );
-		return res;
-	}
-	template< int n, typename Algo, poly::floating X >
-	[[nodiscard]] constexpr auto shift( const Polynomial< Algo, X, 0 > ) 		noexcept	{	return polynull< X >;		}
-
-	/// Multiplication.
-	template< typename Algo0, poly::floating X0, std::size_t N0, 
-			  typename Algo1, poly::floating X1, std::size_t N1 >
-	[[nodiscard]] constexpr auto operator*(
-		const Polynomial< Algo0, X0, N0 >	  & p0_,
-		const Polynomial< Algo1, X1, N1 >	  & p1_
-	) noexcept -> typename poly::merge_mul_div< Algo0, X0, N0, Algo1, X1, N1, N0 + !N0 + N1 + !N1 - 1 >::type {
-		if( poly::is_every_2nd_coeff_v< Algo1 > && ( !poly::is_every_2nd_coeff_v< Algo0 > || ( p1_.size() < p0_.size() ) ) )
-			return p1_*p0_;						// It is more advantageous to do it in reverse order.
-		else {
-			typename poly::merge_mul_div< Algo0, X0, N0, Algo1, X1, N1, N0 + !N0 + N1 + !N1 - 1 >::type		p{};
-			if constexpr( !p.is_static )		p.resize( p0_.size() + p1_.size() - 1 );
-			auto 								itr = p.begin();
-			for( const auto c0 : p0_ ) {
-				if( c0 ) {						// Skip zoro-valued coeffs.
-					for( const auto c1 : p1_ ) {
-						*itr = fma( c0, c1, *itr );
-						++itr;
-					}
-					itr -= p1_.size() - 1;
-				} else	++itr;
-			}
-			return p;
-		}
-	}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto & operator*=(
-		Polynomial< Algo, X0, N0 >			  & p0_,
-		const std::type_identity_t< X0 >		x0_
-	) noexcept {
-		for( auto & x : p0_ )					x *= x0_;
-		return p0_;
-	}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto operator*(
-		Polynomial< Algo, X0, N0 >				p0_,
-		const std::type_identity_t< X0 >		x0_
-	) noexcept {	return p0_ *= x0_;							}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto operator*(
-		const std::type_identity_t< X0 >		x0_,
-		const Polynomial< Algo, X0, N0 >	  & p0_
-	) noexcept {	return p0_ * x0_;							}
-
-	/// Division.
-	/// "A Generalization of Synthetic Division and A General Theorem of Division of Polynomials", by Lianghuo Fan.
-	template<	typename Algo0, poly::floating X0, std::size_t N0, 
-				typename Algo1, poly::floating X1, std::size_t N1 >
-		requires( ( ( N0 >= N1 ) || ( N1 == std::dynamic_extent ) ) && ( N1 > 0 ) )
-	[[nodiscard]] constexpr auto operator/(
-		const Polynomial< Algo0, X0, N0 >	  & p0_,
-		const Polynomial< Algo1, X1, N1 >	  & p1_
-	) noexcept {
-		const std::size_t				d0	  = p0_.degree();
-		const std::size_t				d1	  = p1_.degree();
-		const std::size_t				d	  = d0 - d1;
-		typename poly::merge_mul_div< Algo0, X0, N0, Algo1, X1, N1, N0 - N1 + 1 >::type	q{};
-		if constexpr( !q.is_static )			q.resize( d + 1 );
-		q[ d ]								  = p0_[ d0 ] / p1_[ d1 ];
-		for( std::size_t i=d; i>0; ) {
-			--i;
-			q[ i ]							  = p0_[ d1 + i ];
-			const std::size_t 			stop  = ( ( d < d1 ) || ( d0-i <= d1+d1 ) ) ? d-i : d1;
-			for( std::size_t j=1; j<=stop; ++j ) 
-				q[ i ] -= q[ i + j ]*p1_[ d1 - j ];
-			q[ i ] 							 /= p1_[ d1 ];
-		}
-		return q;
-	}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto & operator/=(
-		Polynomial< Algo, X0, N0 >			  & p0_,
-		const std::type_identity_t< X0 >		x0_
-	) noexcept {
-		for( auto & x : p0_ )			   x /= x0_;
-		return p0_;
-	}
-
-	template< typename Algo, poly::floating X0, std::size_t N0 >
-	[[nodiscard]] constexpr auto operator/(
-		Polynomial< Algo, X0, N0 >				p0_,
-		const std::type_identity_t< X0 >		x0_
-	) noexcept {	return p0_ /= x0_;							}
-
-
-	/// Derivate a polynomial.
-	template< typename Algo, poly::floating X, std::size_t N0 >
-	[[nodiscard]] constexpr auto derivate( const Polynomial< Algo, X, N0 > & p0_ ) noexcept {
-		static constexpr std::size_t 			N	  = ( N0 == std::dynamic_extent ) ? std::dynamic_extent : N0 ? N0 - 1 : 0;
-		auto									res	  = Polynomial< poly::flip_even_and_odd_t< 1, Algo >, X, N >{};
-		if constexpr( N == std::dynamic_extent )
-			if( p0_.size() )					res.resize( p0_.size() - 1 );
-
-		std::size_t 							i	  = 0;
-		auto									src	  = p0_.data();
-		for( auto & x : res )					x	  = *( ++src ) * ++i;
-		return res;
-	}
-
-	/// Integrate a polynomial.
-	template< typename Algo, poly::floating X, std::size_t N0 >
-	[[nodiscard]] constexpr auto integrate(
-		const Polynomial< Algo, X, N0 >		  & p0_, 
-		const std::type_identity_t< X >			x0_	  = 0
-	) noexcept {
-		static constexpr std::size_t 			N	  = ( N0 == std::dynamic_extent ) ? std::dynamic_extent : N0+1;
-		auto									res	  = Polynomial< poly::flip_even_and_odd_t< 1, Algo >, X, N >{};
-		if constexpr( N == std::dynamic_extent )res.resize( p0_.size() + 1 );
-
-		res.front()									  = x0_;
-		std::size_t 							i	  = 0;
-		auto									dest  = res.data();
-		for( auto & x : p0_ )					*( ++dest ) = x/++i;
-		return res;
-	}
-	template< typename Algo, poly::floating X >
-	[[nodiscard]] constexpr auto integrate(
-		const Polynomial< Algo, X, 0 >, 
-		const std::type_identity_t< X >		  = 0
-	) noexcept {
-		return polynull< X >;
-	}
-
-}	// namespace pax
+}	// namespace std
 
 namespace pax::poly::test {
 #if !defined( NDEBUG )
@@ -554,26 +564,26 @@ namespace pax::poly::test {
 		static_assert( 1 - p == polynomial( 0, -1, -2, -3, -4 ) );
 	}
 	namespace poly::shift_ {
-		static_assert( shift<  3 >( p ) == polynomial( 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0 ) );
-		static_assert( shift<  3 >( p ).extent == 8 );
-		static_assert( shift<  0 >( p ) == p );
-		static_assert( shift<  0 >( p ).extent == p.extent );
-		static_assert( shift< -1 >( p ) == polynomial( 2.0, 3.0, 4.0, 5.0 ) );
-		static_assert( shift< -1 >( p ).extent == 4 );
-		static_assert( shift< -3 >( p ) == polynomial( 4.0, 5.0 ) );
-		static_assert( shift< -3 >( p ).extent == 2 );
-		static_assert( shift< -9 >( p ) == pax::polynull<> );
-		static_assert( shift< -9 >( p ).extent == 0 );
+		static_assert( p.shift<  3 >() == polynomial( 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0 ) );
+		static_assert( p.shift<  3 >().extent == 8 );
+		static_assert( p.shift<  0 >() == p );
+		static_assert( p.shift<  0 >().extent == p.extent );
+		static_assert( p.shift< -1 >() == polynomial( 2.0, 3.0, 4.0, 5.0 ) );
+		static_assert( p.shift< -1 >().extent == 4 );
+		static_assert( p.shift< -3 >() == polynomial( 4.0, 5.0 ) );
+		static_assert( p.shift< -3 >().extent == 2 );
+		static_assert( p.shift< -9 >() == pax::polynull<> );
+		static_assert( p.shift< -9 >().extent == 0 );
 
-		static_assert( shift<  3 >( polynull<> ).extent == 0 );
+		static_assert( polynull<>.shift<  3 >().extent == 0 );
 
 		// Check handling of odd/even.
 		constexpr auto even = polynomial< horner_fma_even >( 1.0, 0.0, 3.0, 0.0, 5.0 );
 		static_assert( even( 1 ) == 9 );
-		static_assert( shift< 1 >( even ) == polynomial( 0.0, 1.0, 0.0, 3.0, 0.0, 5.0 ) );
-		static_assert( shift< 1 >( even )( 1 ) == 9 );
-		static_assert( shift< 2 >( even ) == polynomial( 0.0, 0.0, 1.0, 0.0, 3.0, 0.0, 5.0 ) );
-		static_assert( shift< 2 >( even )( 1 ) == 9 );
+		static_assert( even.shift< 1 >() == polynomial( 0.0, 1.0, 0.0, 3.0, 0.0, 5.0 ) );
+		static_assert( even.shift< 1 >()( 1 ) == 9 );
+		static_assert( even.shift< 2 >() == polynomial( 0.0, 0.0, 1.0, 0.0, 3.0, 0.0, 5.0 ) );
+		static_assert( even.shift< 2 >()( 1 ) == 9 );
 	}
 
 	constexpr auto even3 = polynomial< horner_fma_even >( 1.0, 0, 3 );
@@ -634,19 +644,19 @@ namespace pax::poly::test {
 	}
 	namespace poly::derivation {
 		constexpr auto pp0	  = Polynomial< horner_fma, double, 0 >();
-		static_assert( pp0 == derivate( pp0 ) );
-		static_assert( derivate( polynull<> ) == polynull<> );
-		static_assert( derivate( polynull<> ).extent == 0 );
+		static_assert( pp0 == pp0.derivate() );
+		static_assert( polynull<>.derivate() == polynull<> );
+		static_assert( polynull<>.derivate().extent == 0 );
 
-		constexpr auto pp	  = derivate( p );
+		constexpr auto pp	  = p.derivate();
 		static_assert( pp.extent == p.extent - 1 );
 		static_assert( pp == polynomial( p[ 1 ]*1.0, p[ 2 ]*2.0, p[ 3 ]*3.0, p[ 4 ]*4.0 ) );
 	}
 	namespace poly::integration {
-		static_assert( integrate( p, 1.5 ) == polynomial( 1.5, 1, 1, 1, 1, 1 ) );
-		static_assert( derivate( integrate( p ) ) == p );
-		static_assert( integrate( polynull<> ) == polynull<> );
-		static_assert( integrate( polynull<> ).extent == 0 );
+		static_assert( p.integrate( 1.5 ) == polynomial( 1.5, 1, 1, 1, 1, 1 ) );
+		static_assert( p.integrate().derivate() == p );
+		static_assert( polynull<>.integrate() == polynull<> );
+		static_assert( polynull<>.integrate().extent == 0 );
 	}
 #endif
 }	// namespace pax::poly::test
