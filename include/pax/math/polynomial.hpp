@@ -156,7 +156,7 @@ namespace pax {
 										std::conditional_t< A, poly::what_even_coeffs< Algo >, poly::what_odd_coeffs< Algo > > {};
 			using compse_t 	  = compse< meta< poly::is_even_coeffs< Algo  >, poly::is_odd_coeffs< Algo  > >, 
 										meta< poly::is_even_coeffs< Algo_ >, poly::is_odd_coeffs< Algo_ > > >::type;
-			static constexpr std::size_t R = ( N && N_ ) ? ( N - 1 ) * ( N_ - 1 ) + 1 : 0;
+			static constexpr std::size_t R = !N ? 0 : !N_ ? 1 : ( N - 1 ) * ( N_ - 1 ) + 1;
 		public:
 			using type		  = Polynomial<	compse_t, std::decay_t< std::common_type_t< F, F_ > >, 
 				 				( N != std::dynamic_extent && N_ != std::dynamic_extent ) ? R : std::dynamic_extent >;	
@@ -183,23 +183,20 @@ namespace pax {
 		/// Create a new polynomial f( g_( x ) ), where f is *this.
 		template< typename Algo_, poly::floating F_, std::size_t N_ >
 		[[nodiscard]] constexpr auto operator()( const Polynomial< Algo_, F_, N_ > & q_ )	const noexcept	{
-			if constexpr( N_ == 0 )	return Polynomial< typename poly::what_even_coeffs< Algo >::type, F, 1 >{{ this->front() }};
-			else {
-				typename compose_type< Algo_, F_, N_ >::type	res{};
-				const std::size_t R				  = degree()*q_.degree() + 1;
-				if constexpr( !res.is_static )		res.resize( R );
+			typename compose_type< Algo_, F_, N_ >::type	res{};
+			const std::size_t R				  = degree()*q_.degree() + 1;
+			if constexpr( !res.is_static )		res.resize( R );
 
-				for( std::size_t i = this->size(); i-- > 0; ) {
-					for( std::size_t k = R; k-- > 0; ) {
-						F							sum{};
-						for( std::size_t j = 0; ( j < q_.size() ) && ( j <= k ); ++j )
-							sum					  = fma( res[ k - j ], q_[ j ], sum );
-						res[ k ]				  = sum;
-					}
-					res.front()					 += this->operator[]( i );
+			for( std::size_t i = this->size(); i-- > 0; ) {
+				for( std::size_t k = R; k-- > 0; ) {
+					F							sum{};
+					for( std::size_t j = 0; ( j < q_.size() ) && ( j <= k ); ++j )
+						sum					  = fma( res[ k - j ], q_[ j ], sum );
+					res[ k ]				  = sum;
 				}
-				return res;
+				res.front()					 += this->operator[]( i );
 			}
+			return res;
 		}
 
 		/// Add another polynomial to this one.
