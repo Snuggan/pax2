@@ -134,31 +134,30 @@ namespace pax {
 			return p;
 		}
 
+		template< bool, bool >		struct meta;
+		template< typename Algo_ >	using metaA = meta< poly::is_even_coeffs< Algo_ >, poly::is_odd_coeffs< Algo_ > >;
+
 		template< typename Algo_, poly::floating F_, std::size_t N_, std::size_t N0 >
 		class mul_div_type { 
-			template< bool, bool >	struct meta;
 			template< typename Meta0, typename Meta1 >			struct mul_div	: poly::what_all_coeffs < Algo > {};
 			template< bool A >	struct mul_div< meta< A, !A >, meta<  A, !A > >	: poly::what_even_coeffs< Algo > {};
 			template< bool A >	struct mul_div< meta< A, !A >, meta< !A,  A > >	: poly::what_odd_coeffs < Algo > {};
-			using mul_div_t   = mul_div<	meta< poly::is_even_coeffs< Algo  >, poly::is_odd_coeffs< Algo  > >, 
-											meta< poly::is_even_coeffs< Algo_ >, poly::is_odd_coeffs< Algo_ > > >::type;
+			using mul_div_t   = mul_div< metaA< Algo >, metaA< Algo_ > >::type;
 		public:
 			using type		  = Polynomial<	mul_div_t, std::decay_t< std::common_type_t< F, F_ > >, 
-				 							( N != std::dynamic_extent && N_ != std::dynamic_extent ) ? N0 : std::dynamic_extent >;	
+				 						( N != std::dynamic_extent && N_ != std::dynamic_extent ) ? N0 : std::dynamic_extent >;	
 		};
 
 		template< typename Algo_, poly::floating F_, std::size_t N_ >
 		class compose_type { 
-			template< bool, bool >	struct meta;
-			template< typename Meta0, typename Meta1 >			struct compse	: poly::what_all_coeffs < Algo > {};
-			template< bool A >	struct compse< meta< true, false >, meta< A, !A > >	: poly::what_even_coeffs< Algo > {};
-			template< bool A >	struct compse< meta< false, true >, meta< A, !A > >	: // gcc want at least one template argument. 
+			template< typename Meta0, typename Meta1 >			struct compose	: poly::what_all_coeffs < Algo > {};
+			template< bool A >	struct compose< meta< true, false >, meta< A, !A > > : poly::what_even_coeffs< Algo > {};
+			template< bool A >	struct compose< meta< false, true >, meta< A, !A > > : // gcc want at least one template argument. 
 										std::conditional_t< A, poly::what_even_coeffs< Algo >, poly::what_odd_coeffs< Algo > > {};
-			using compse_t 	  = compse< meta< poly::is_even_coeffs< Algo  >, poly::is_odd_coeffs< Algo  > >, 
-										meta< poly::is_even_coeffs< Algo_ >, poly::is_odd_coeffs< Algo_ > > >::type;
+			using compose_t   = compose< metaA< Algo >, metaA< Algo_ > >::type;
 			static constexpr std::size_t R = !N ? 0 : !N_ ? 1 : ( N - 1 ) * ( N_ - 1 ) + 1;
 		public:
-			using type		  = Polynomial<	compse_t, std::decay_t< std::common_type_t< F, F_ > >, 
+			using type		  = Polynomial<	compose_t, std::decay_t< std::common_type_t< F, F_ > >, 
 				 				( N != std::dynamic_extent && N_ != std::dynamic_extent ) ? R : std::dynamic_extent >;	
 		};
 
@@ -336,7 +335,7 @@ namespace pax {
 				q[ i ]							  = p0_[ d1 + i ];
 				const std::size_t 			stop  = ( ( d < d1 ) || ( d0-i <= d1+d1 ) ) ? d-i : d1;
 				for( std::size_t j=1; j<=stop; ++j ) 
-					q[ i ] -= q[ i + j ]*p1_[ d1 - j ];
+					q[ i ]						  = fma( -q[ i + j ], p1_[ d1 - j ], q[ i ] );
 				q[ i ] 							 /= p1_[ d1 ];
 			}
 			return q;
@@ -427,7 +426,7 @@ namespace pax {
 
 	/// Returns a Polynomial< Algo, ... > of size sp_.size() with the contents of sp_.
 	template< typename Algo = horner_default, poly::floating F, std::size_t N >
-	[[nodiscard]] constexpr auto polynomial( const std::span< F, N > sp_ ) 				noexcept		{
+	[[nodiscard]] constexpr auto polynomial( const std::span< F, N > sp_ ) 					noexcept		{
 		auto res = Polynomial< Algo, std::decay_t< F >, N >{};
 		if constexpr( N == std::dynamic_extent )		res.resize( sp_.size() );
 		std::ranges::copy_n( sp_.data(), sp_.size(), res.data() );
@@ -438,6 +437,19 @@ namespace pax {
 	template< typename Algo = horner_default, std::size_t N, poly::floating F >
 	[[nodiscard]] constexpr auto polynomial( F( & arr_ )[ N ] ) 							noexcept		{
 		return polynomial< Algo >( std::span< const F, N >{ arr_, N } );
+	}
+
+	/// Create the polynomial with the given roots.
+	template< typename Algo = horner_default, std::size_t N, poly::floating F >
+	[[nodiscard]] constexpr auto roots2polynomial( const std::span< F, N > roots_ ) 		noexcept		{
+		Polynomial< Algo, F, N + 1 >	res{};
+		res.front()					  = 1.0;
+		for( std::size_t i = 0; i < N; ++i ) {
+			for( std::size_t j = i + 1; j > 0; --j )
+				res[ j ]			  = fma( -roots_[ i ], res[ j ], res[ j - 1 ]  );
+			res.front()				 *= -roots_[ i ];
+		}
+		return res;
 	}
 
 
@@ -638,6 +650,14 @@ namespace pax::poly::test {
 		static_assert( polynomial( 1.0, 2, 3 )( polynull<> ) == polynomial( 1.0 ) );
 		static_assert( Polynomial{}( polynomial( 1.0, 2, 3 ) ) == polynull<> );
 		static_assert( polynomial( 1.0, 2, 3 )( Polynomial{} ) == polynomial( 1.0 ) );
+	}
+	namespace poly::roots2polynomial_ {
+		constexpr double	roots[ 4 ] = { 1.0, 2.0, 3.0, 4.0 };
+		constexpr auto		p = roots2polynomial( std::span( roots ) );
+		static_assert( p( 1 ) == 0 );
+		static_assert( p( 2 ) == 0 );
+		static_assert( p( 3 ) == 0 );
+		static_assert( p( 4 ) == 0 );
 	}
 	namespace poly::multiplication_ {
 		static_assert( p * polynull<> == polynull<> );
