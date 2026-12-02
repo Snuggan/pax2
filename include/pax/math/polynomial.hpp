@@ -147,6 +147,21 @@ namespace pax {
 				 							( N != std::dynamic_extent && N_ != std::dynamic_extent ) ? N0 : std::dynamic_extent >;	
 		};
 
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		class compose_type { 
+			template< bool, bool >	struct meta;
+			template< typename Meta0, typename Meta1 >			struct compse	: poly::what_all_coeffs < Algo > {};
+			template< bool A >	struct compse< meta< true, false >, meta< A, !A > >	: poly::what_even_coeffs< Algo > {};
+			template< bool A >	struct compse< meta< false, true >, meta< A, !A > >	: // gcc want at least one template argument. 
+										std::conditional_t< A, poly::what_even_coeffs< Algo >, poly::what_odd_coeffs< Algo > > {};
+			using compse_t 	  = compse< meta< poly::is_even_coeffs< Algo  >, poly::is_odd_coeffs< Algo  > >, 
+										meta< poly::is_even_coeffs< Algo_ >, poly::is_odd_coeffs< Algo_ > > >::type;
+			static constexpr std::size_t R = ( N && N_ ) ? ( N - 1 ) * ( N_ - 1 ) + 1 : 0;
+		public:
+			using type		  = Polynomial<	compse_t, std::decay_t< std::common_type_t< F, F_ > >, 
+				 				( N != std::dynamic_extent && N_ != std::dynamic_extent ) ? R : std::dynamic_extent >;	
+		};
+
 	public:
 		static constexpr std::size_t extent	  = N;			///< Could be std::dynamic_extent.
 		static constexpr bool is_static		  = extent != std::dynamic_extent;
@@ -165,31 +180,27 @@ namespace pax {
 			return Algo::operator()( std::span< const F, N >( *this ), x_ );
 		}
 
-
-		template< std::size_t N0, typename Algoq, poly::floating Fq, std::size_t Nq,
-								  typename Algop, poly::floating Fp, std::size_t Np >
-		constexpr void shifter( 
-			Polynomial< Algoq, Fq, Nq >			  & q_, 
-			const Polynomial< Algop, Fp, Np >	  & p_ 
-		) const noexcept {
-			auto	ptr = q_.begin() + N0;
-			for( auto x : p_ ) {
-				*ptr		 += x;
-				*( --ptr )	 += x * this->operator[]( N0 );
-			}
-			if constexpr( N0 > Np ) shifter< N0-1 >( q_, p_ );
-		}
-
-		/// Create a new polynomial by replacing x by p_.
+		/// Create a new polynomial f( g_( x ) ), where f is *this.
 		template< typename Algo_, poly::floating F_, std::size_t N_ >
-		[[nodiscard]] constexpr auto operator()( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
-			constexpr std::size_t 		N0 = ( N - 1 )*( N_ - 1 ) + 1;
-			Polynomial< Algo, F, N0 >	res{};
-			shifter< N0-1 >( res, p_ );
-			// res.front() += this->front();
-			return res;
+		[[nodiscard]] constexpr auto operator()( const Polynomial< Algo_, F_, N_ > & q_ )	const noexcept	{
+			if constexpr( N_ == 0 )	return Polynomial< typename poly::what_even_coeffs< Algo >::type, F, 1 >{{ this->front() }};
+			else {
+				typename compose_type< Algo_, F_, N_ >::type	res{};
+				const std::size_t R				  = degree()*q_.degree() + 1;
+				if constexpr( !res.is_static )		res.resize( R );
+
+				for( std::size_t i = this->size(); i-- > 0; ) {
+					for( std::size_t k = R; k-- > 0; ) {
+						F							sum{};
+						for( std::size_t j = 0; ( j < q_.size() ) && ( j <= k ); ++j )
+							sum					  = fma( res[ k - j ], q_[ j ], sum );
+						res[ k ]				  = sum;
+					}
+					res.front()					 += this->operator[]( i );
+				}
+				return res;
+			}
 		}
-		
 
 		/// Add another polynomial to this one.
 		template< typename Algo_, poly::floating F_, std::size_t N_ >						requires( N >= N_ )
@@ -349,8 +360,8 @@ namespace pax {
 				using Algo2						  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
 				Polynomial< Algo2, F, N0 >			res{};
 				if constexpr( !res.is_static )		res.resize( std::max( this->size() + n, 0 ) );
-				if constexpr( n >= 0 )				std::copy( this->begin(),     this->end(), res.begin() + n );
-				else if( this->size() > -n )		std::copy( this->begin() - n, this->end(), res.begin()     );
+				if constexpr( n >= 0 )				std::copy( this->begin(),	 this->end(), res.begin() + n );
+				else if( this->size() > -n )		std::copy( this->begin() - n, this->end(), res.begin()	 );
 				return res;
 			}
 		}
@@ -481,11 +492,11 @@ namespace pax::poly::test {
 		static_assert( sp.first( 1 )  .extent == std::dynamic_extent );
 	
 		// Statically sized cases
-		static_assert( horner_fma     ()( sp.first< 1 >(), 2 ) ==	1 );
-		static_assert( horner_fma     ()( sp.first< 2 >(), 2 ) ==	1 + 4 );
-		static_assert( horner_fma     ()( sp.first< 3 >(), 2 ) ==	1 + 4 + 12 );
-		static_assert( horner_fma     ()( sp.first< 4 >(), 2 ) ==	1 + 4 + 12 + 32 );
-		static_assert( horner_fma     ()( sp.first< 5 >(), 2 ) ==	1 + 4 + 12 + 32 + 80 );
+		static_assert( horner_fma	 ()( sp.first< 1 >(), 2 ) ==	1 );
+		static_assert( horner_fma	 ()( sp.first< 2 >(), 2 ) ==	1 + 4 );
+		static_assert( horner_fma	 ()( sp.first< 3 >(), 2 ) ==	1 + 4 + 12 );
+		static_assert( horner_fma	 ()( sp.first< 4 >(), 2 ) ==	1 + 4 + 12 + 32 );
+		static_assert( horner_fma	 ()( sp.first< 5 >(), 2 ) ==	1 + 4 + 12 + 32 + 80 );
 
 		static_assert( horner_fma_even()( sp.first< 1 >(), 2 ) ==	1 );
 		static_assert( horner_fma_even()( sp.first< 2 >(), 2 ) ==	1 );
@@ -500,11 +511,11 @@ namespace pax::poly::test {
 		static_assert( horner_fma_odd ()( sp.first< 5 >(), 2 ) ==	4 + 32 );
 
 		// Dynamically sized cases
-		static_assert( horner_fma     ()( sp.first( 1 ), 2 ) ==	1 );
-		static_assert( horner_fma     ()( sp.first( 2 ), 2 ) ==	1 + 4 );
-		static_assert( horner_fma     ()( sp.first( 3 ), 2 ) ==	1 + 4 + 12 );
-		static_assert( horner_fma     ()( sp.first( 4 ), 2 ) ==	1 + 4 + 12 + 32 );
-		static_assert( horner_fma     ()( sp.first( 5 ), 2 ) ==	1 + 4 + 12 + 32 + 80 );
+		static_assert( horner_fma	 ()( sp.first( 1 ), 2 ) ==	1 );
+		static_assert( horner_fma	 ()( sp.first( 2 ), 2 ) ==	1 + 4 );
+		static_assert( horner_fma	 ()( sp.first( 3 ), 2 ) ==	1 + 4 + 12 );
+		static_assert( horner_fma	 ()( sp.first( 4 ), 2 ) ==	1 + 4 + 12 + 32 );
+		static_assert( horner_fma	 ()( sp.first( 5 ), 2 ) ==	1 + 4 + 12 + 32 + 80 );
 
 		static_assert( horner_fma_even()( sp.first( 1 ), 2 ) ==	1 );
 		static_assert( horner_fma_even()( sp.first( 2 ), 2 ) ==	1 );
@@ -541,9 +552,9 @@ namespace pax::poly::test {
 		static_assert( p >= polynomial( 1.0, 2, 3, 4, 4, 0, 0 ) );
 		static_assert( p >  polynomial( 1.0, 2, 3, 4, 4, 0, 0 ) );
 		static_assert( p >  polynull<> );
-		static_assert( polynomial(    ) <= polynull<> );
+		static_assert( polynomial(	) <= polynull<> );
 		static_assert( polynomial( -4 ) <  polynull<> );
-		static_assert( polynull<> >= polynomial(    ) );
+		static_assert( polynull<> >= polynomial(	) );
 		static_assert( polynull<> >  polynomial( -4 ) );
 	}
 	namespace poly::addition_ {
@@ -593,6 +604,44 @@ namespace pax::poly::test {
 	constexpr auto odd6  = polynomial< horner_fma_odd  >( 0.0, 2, 0, 4, 0, 6 );
 	constexpr auto odd7  = odd6 * even3;
 	constexpr auto odd8  = odd4 *  odd6;
+	namespace poly::compose_ {
+		constexpr double x = 0.5;
+		namespace all {
+			constexpr auto all  = odd6 + even5;
+			constexpr auto temp = all  ( all   );
+			static_assert( temp( x )   == all  ( all  ( x ) ) );
+			static_assert( temp.extent == 5*5 + 1 );
+			static_assert(!temp.every_2nd_coeff );
+		}
+		namespace e_e {
+			constexpr auto temp = even5 ( even3  );
+			static_assert( temp( x )   == even5 ( even3 ( x ) ) );
+			static_assert( temp.extent == 4*2 + 1 );
+			static_assert( temp.every_2nd_coeff );
+		}
+		namespace e_o {
+			constexpr auto temp = even5( odd4  );
+			static_assert( temp( x )   == even5( odd4 ( x ) ) );
+			static_assert( temp.extent == 4*3 + 1 );
+			static_assert( temp.every_2nd_coeff );
+		}
+		namespace o_e {
+			constexpr auto temp = odd6 ( even3 );
+			static_assert( temp( x )   == odd6 ( even3( x ) ) );
+			static_assert( temp.extent == 5*2 + 1 );
+			static_assert( temp.every_2nd_coeff );
+		}
+		namespace o_o {
+			constexpr auto temp = odd6 ( odd4  );
+			static_assert( temp( x )   == odd6 ( odd4 ( x ) ) );
+			static_assert( temp.extent == 5*3 + 1 );
+			static_assert( temp.every_2nd_coeff );
+		}
+		static_assert( polynull<>( polynomial( 1.0, 2, 3 ) ) == polynull<> );
+		static_assert( polynomial( 1.0, 2, 3 )( polynull<> ) == polynomial( 1.0 ) );
+		static_assert( Polynomial{}( polynomial( 1.0, 2, 3 ) ) == polynull<> );
+		static_assert( polynomial( 1.0, 2, 3 )( Polynomial{} ) == polynomial( 1.0 ) );
+	}
 	namespace poly::multiplication_ {
 		static_assert( p * polynull<> == polynull<> );
 		static_assert( polynull<> * p == polynull<> );
