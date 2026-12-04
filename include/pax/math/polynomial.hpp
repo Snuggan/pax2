@@ -162,6 +162,7 @@ namespace pax {
 		};
 
 	public:
+		using value_type					  = std::decay_t< F >;
 		static constexpr std::size_t extent	  = N;			///< Could be std::dynamic_extent.
 		static constexpr bool is_static		  = extent != std::dynamic_extent;
 		using algorithm						  = Algo;		///< Algorithm used to calculate a value at x.
@@ -316,6 +317,44 @@ namespace pax {
 			return *this;
 		}
 
+
+
+		template< typename Algo_, poly::floating F_, std::size_t N_quotient, std::size_t N_remainder >
+		struct DivisionResult {
+			Polynomial< Algo_, F_, N_quotient >		quotient{};
+			Polynomial< Algo_, F_, N_remainder >	remainder{};
+		};
+
+		template< typename Algo_, poly::floating F_, std::size_t N_divisor >
+			requires( ( ( N >= N_divisor ) || ( N_divisor == std::dynamic_extent ) ) && ( N_divisor > 0 ) )
+		constexpr auto divide( const Polynomial< Algo_, F_, N_divisor > & divisor ) const		{
+			static_assert( N_divisor <= N,	 "This version requires dividend degree >= divisor degree" );
+			using q_type	= typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type;
+			DivisionResult< typename q_type::algorithm, typename q_type::value_type, q_type::extent, 
+														q_type::is_static ? N_divisor - 1 : std::dynamic_extent > res;
+			const std::size_t D_dividend	  = this->degree();
+			const std::size_t D_divisor		  = divisor.degree();
+			if constexpr( !q_type::is_static ) {
+				res.quotient .resize( D_dividend - D_divisor + 1 );
+				res.remainder.resize( D_divisor );
+			}
+			const auto divisor_back			  = divisor[ D_divisor ];
+			if( ( divisor_back < 1e-12 ) && ( divisor_back > -1e-12 ) )
+				throw std::invalid_argument( "Divisor must be nonzero" );
+
+			auto work = *this;					// Work on a copy; the remainder can temporarily have dividend size.
+			for( std::size_t k = D_dividend - D_divisor + 1; k-- > 0; ) {
+				const auto		 	factor	  = work[ k + D_divisor ] / divisor_back;
+				res.quotient[ k ]			  = factor;
+				for( std::size_t j = 0; j <= D_divisor; ++j )
+								work[ k + j ] = fma( -factor, divisor[ j ], work[ k + j ] );
+			}
+			std::copy_n( work.begin(), D_divisor, res.remainder.begin() );
+			return res;
+		}
+
+
+
 		/// Division.
 		/// "A Generalization of Synthetic Division and A General Theorem of Division of Polynomials", by Lianghuo Fan.
 		template< typename Algo_, poly::floating F_, std::size_t N_ >
@@ -324,21 +363,22 @@ namespace pax {
 			const Polynomial					  & p0_,
 			const Polynomial< Algo_, F_, N_ >	  & p1_
 		) noexcept {
-			const std::size_t				d0	  = p0_.degree();
-			const std::size_t				d1	  = p1_.degree();
-			const std::size_t				d	  = d0 - d1;
-			typename mul_div_type< Algo_, F_, N_, N - N_ + 1 >::type	q{};
-			if constexpr( !q.is_static )			q.resize( d + 1 );
-			q[ d ]								  = p0_[ d0 ] / p1_[ d1 ];
-			for( std::size_t i=d; i>0; ) {
-				--i;
-				q[ i ]							  = p0_[ d1 + i ];
-				const std::size_t 			stop  = ( ( d < d1 ) || ( d0-i <= d1+d1 ) ) ? d-i : d1;
-				for( std::size_t j=1; j<=stop; ++j ) 
-					q[ i ]						  = fma( -q[ i + j ], p1_[ d1 - j ], q[ i ] );
-				q[ i ] 							 /= p1_[ d1 ];
-			}
-			return q;
+			return p0_.divide( p1_ ).quotient;
+			// const std::size_t				d0	  = p0_.degree();
+			// const std::size_t				d1	  = p1_.degree();
+			// const std::size_t				d	  = d0 - d1;
+			// typename mul_div_type< Algo_, F_, N_, N - N_ + 1 >::type	q{};
+			// if constexpr( !q.is_static )			q.resize( d + 1 );
+			// q[ d ]								  = p0_[ d0 ] / p1_[ d1 ];
+			// for( std::size_t i=d; i>0; ) {
+			// 	--i;
+			// 	q[ i ]							  = p0_[ d1 + i ];
+			// 	const std::size_t 			stop  = ( ( d < d1 ) || ( d0-i <= d1+d1 ) ) ? d-i : d1;
+			// 	for( std::size_t j=1; j<=stop; ++j )
+			// 		q[ i ]						  = fma( -q[ i + j ], p1_[ d1 - j ], q[ i ] );
+			// 	q[ i ] 							 /= p1_[ d1 ];
+			// }
+			// return q;
 		}
 
 		/// Divide a polynomial by a scalar.
@@ -706,6 +746,26 @@ namespace pax::poly::test {
 			static_assert( odd_even_div( 2 ) != 0 );
 			static_assert( odd_even_div( 2 ) == odd6( 2 ) );
 			static_assert( odd_even_div == odd6 );
+		}
+		namespace divide1 {
+			constexpr auto divisor  = polynomial(-1., 2, 8, -4, 2, 1, -1 );
+			constexpr auto dividend = polynomial( 0., 1, 2, 4 );
+			constexpr auto divrem = divisor.divide( dividend );
+			static_assert( divrem.quotient*dividend + divrem.remainder == divisor );
+			static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
+			static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
+			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
+			static_assert( divrem.remainder.degree() == divisor.degree() - divrem.quotient.degree() - 1 );
+		}
+		namespace divide2 {
+			constexpr auto divisor  = polynomial(-1., 2, 8, -4, 2, 1, -1 );
+			constexpr auto dividend = polynomial( 8., 1, 2, 4, 1 );
+			constexpr auto divrem = divisor.divide( dividend );
+			static_assert( divrem.quotient*dividend + divrem.remainder == divisor );
+			static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
+			static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
+			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
+			static_assert( divrem.remainder.degree() == divisor.degree() - divrem.quotient.degree() - 1 );
 		}
 	}
 	namespace poly::derivation {

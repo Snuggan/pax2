@@ -42,7 +42,6 @@ namespace pax::test {
 			+	!check_output( polynomial( 1., 0 ),						"1" )
 			+	!check_output( polynomial(-1., 2, 3, -4, 5, 1, -1 ),	"-1 + 2x + 3x^2 - 4x^3 + 5x^4 + x^5 - x^6" )
 		);
-		
 	}
 
 }	// namespace pax
