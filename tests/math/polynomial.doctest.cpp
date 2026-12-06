@@ -42,6 +42,30 @@ namespace pax::test {
 			+	!check_output( polynomial( 1., 0 ),						"1" )
 			+	!check_output( polynomial(-1., 2, 3, -4, 5, 1, -1 ),	"-1 + 2x + 3x^2 - 4x^3 + 5x^4 + x^5 - x^6" )
 		);
+
+		// std::cerr << "\nOdd-odd:\n";
+		// out( pax::poly::chebyshev1< 11 > );
+		// out( pax::poly::chebyshev2<  5 > );
+		// out( pax::poly::chebyshev1< 11 >.divide( pax::poly::chebyshev2< 5 > ).quotient );
+		// out( pax::poly::chebyshev1< 11 >.divide( pax::poly::chebyshev2< 5 > ).remainder );
+		//
+		// std::cerr << "\nOdd-even:\n";
+		// out( pax::poly::chebyshev1< 11 > );
+		// out( pax::poly::chebyshev2<  6 > );
+		// out( pax::poly::chebyshev1< 11 >.divide( pax::poly::chebyshev2< 6 > ).quotient );
+		// out( pax::poly::chebyshev1< 11 >.divide( pax::poly::chebyshev2< 6 > ).remainder );
+		//
+		// std::cerr << "\nEven-odd:\n";
+		// out( pax::poly::chebyshev1< 10 > );
+		// out( pax::poly::chebyshev2<  5 > );
+		// out( pax::poly::chebyshev1< 10 >.divide( pax::poly::chebyshev2< 5 > ).quotient );
+		// out( pax::poly::chebyshev1< 10 >.divide( pax::poly::chebyshev2< 5 > ).remainder );
+		//
+		// std::cerr << "\nEven-even:\n";
+		// out( pax::poly::chebyshev1< 10 > );
+		// out( pax::poly::chebyshev2<  6 > );
+		// out( pax::poly::chebyshev1< 10 >.divide( pax::poly::chebyshev2< 6 > ).quotient );
+		// out( pax::poly::chebyshev1< 10 >.divide( pax::poly::chebyshev2< 6 > ).remainder );
 	}
 
 }	// namespace pax

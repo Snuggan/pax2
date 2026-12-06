@@ -289,7 +289,7 @@ namespace pax {
 				for( const auto c0 : p0_ ) {
 					if( c0 ) {						// Skip zoro-valued coeffs.
 						for( const auto c1 : p1_ ) {
-							*itr = fma( c0, c1, *itr );
+							*itr = fma< std::common_type_t< F, F_ > >( c0, c1, *itr );
 							++itr;
 						}
 						itr -= p1_.size() - 1;
@@ -321,39 +321,32 @@ namespace pax {
 
 		template< typename Algo_, poly::floating F_, std::size_t N_quotient, std::size_t N_remainder >
 		struct DivisionResult {
-			Polynomial< Algo_, F_, N_quotient >		quotient{};
-			Polynomial< Algo_, F_, N_remainder >	remainder{};
+			Polynomial< Algo_, F_, N_quotient >			quotient{};
+			Polynomial< Algo,  F_, N_remainder >		remainder{};
 		};
 
+		/// Calculates both quotidient and remainder.
 		template< typename Algo_, poly::floating F_, std::size_t N_divisor >
 			requires( ( ( N >= N_divisor ) || ( N_divisor == std::dynamic_extent ) ) && ( N_divisor > 0 ) )
-		constexpr auto divide( const Polynomial< Algo_, F_, N_divisor > & divisor ) const		{
-			static_assert( N_divisor <= N,	 "This version requires dividend degree >= divisor degree" );
+		constexpr auto divide( Polynomial< Algo_, F_, N_divisor > divisor ) const noexcept	{
 			using q_type	= typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type;
 			DivisionResult< typename q_type::algorithm, typename q_type::value_type, q_type::extent, 
-														q_type::is_static ? N_divisor - 1 : std::dynamic_extent > res;
-			const std::size_t D_dividend	  = this->degree();
-			const std::size_t D_divisor		  = divisor.degree();
+				q_type::is_static ? N_divisor - 1 : std::dynamic_extent > res{ *this / divisor };
+			const std::size_t			D_dividend	  = this->degree();
+			const std::size_t 			D_divisor	  = divisor.degree();
+			const std::size_t 			D			  = D_dividend - D_divisor + 1;
 			if constexpr( !q_type::is_static ) {
 				res.quotient .resize( D_dividend - D_divisor + 1 );
 				res.remainder.resize( D_divisor );
 			}
-			const auto divisor_back			  = divisor[ D_divisor ];
-			if( ( divisor_back < 1e-12 ) && ( divisor_back > -1e-12 ) )
-				throw std::invalid_argument( "Divisor must be nonzero" );
-
-			auto work = *this;					// Work on a copy; the remainder can temporarily have dividend size.
-			for( std::size_t k = D_dividend - D_divisor + 1; k-- > 0; ) {
-				const auto		 	factor	  = work[ k + D_divisor ] / divisor_back;
-				res.quotient[ k ]			  = factor;
-				for( std::size_t j = 0; j <= D_divisor; ++j )
-								work[ k + j ] = fma( -factor, divisor[ j ], work[ k + j ] );
+			for( std::size_t d = 0; d < D_divisor; ++d ) {
+				res.remainder[ d ]					  = this->operator[]( d );
+				for( std::size_t i = 0; i < D; ++i )
+					if( ( i <= d ) && ( d - i <= D_divisor ) )
+						res.remainder[ d ]			 -= res.quotient[ i ] * divisor[ d - i ];
 			}
-			std::copy_n( work.begin(), D_divisor, res.remainder.begin() );
 			return res;
 		}
-
-
 
 		/// Division.
 		/// "A Generalization of Synthetic Division and A General Theorem of Division of Polynomials", by Lianghuo Fan.
@@ -363,22 +356,22 @@ namespace pax {
 			const Polynomial					  & p0_,
 			const Polynomial< Algo_, F_, N_ >	  & p1_
 		) noexcept {
-			return p0_.divide( p1_ ).quotient;
-			// const std::size_t				d0	  = p0_.degree();
-			// const std::size_t				d1	  = p1_.degree();
-			// const std::size_t				d	  = d0 - d1;
-			// typename mul_div_type< Algo_, F_, N_, N - N_ + 1 >::type	q{};
-			// if constexpr( !q.is_static )			q.resize( d + 1 );
-			// q[ d ]								  = p0_[ d0 ] / p1_[ d1 ];
-			// for( std::size_t i=d; i>0; ) {
-			// 	--i;
-			// 	q[ i ]							  = p0_[ d1 + i ];
-			// 	const std::size_t 			stop  = ( ( d < d1 ) || ( d0-i <= d1+d1 ) ) ? d-i : d1;
-			// 	for( std::size_t j=1; j<=stop; ++j )
-			// 		q[ i ]						  = fma( -q[ i + j ], p1_[ d1 - j ], q[ i ] );
-			// 	q[ i ] 							 /= p1_[ d1 ];
-			// }
-			// return q;
+			const std::size_t			d0		  = p0_.degree();
+			const std::size_t			d1		  = p1_.degree();
+			const std::size_t			d		  = d0 - d1;
+			typename mul_div_type< Algo_, F_, N_, N - N_ + 1 >::type	q{};
+			if constexpr( !q.is_static )			q.resize( d + 1 );
+			const auto temp = p0_[ d0 ] / p1_[ d1 ];
+			q[ d ]								  = temp;
+			for( std::size_t i=d; i>0; ) {
+				--i;
+				q[ i ]							  = p0_[ d1 + i ];
+				const std::size_t 		stop	  = ( ( d < d1 ) || ( d0-i <= d1+d1 ) ) ? d-i : d1;
+				for( std::size_t j=1; j<=stop; ++j ) 
+					q[ i ]						  = fma< std::common_type_t< F, F_ > >( -q[ i + j ], p1_[ d1 - j ], q[ i ] );
+				q[ i ] 							 /= p1_[ d1 ];
+			}
+			return q;
 		}
 
 		/// Divide a polynomial by a scalar.
@@ -729,43 +722,89 @@ namespace pax::poly::test {
 		static_assert( p / 2 == polynomial( 0.5, 1, 1.5, 2, 2.5 ) );
 
 		namespace {	// Preservation of even/odd.
-			constexpr auto even_div = even6 / even5;
-			static_assert( even_div.every_2nd_coeff );
-			static_assert( even_div( 2 ) != 0 );
-			static_assert( even_div( 2 ) == even3( 2 ) );
-			static_assert( even_div == even3 );
+			constexpr auto even_div = even6.divide( even3 );
+			static_assert( even_div.quotient.every_2nd_coeff );
+			static_assert( even_div.quotient( 2 ) != 0 );
+			static_assert( even_div.quotient( 2 ) == even5( 2 ) );
+			static_assert( even_div.quotient == even5 );
+			static_assert( even_div.remainder == polynull<> );
 
-			constexpr auto odd_div = odd8 / odd6;
-			static_assert( odd_div.every_2nd_coeff );
-			static_assert( odd_div( 2 ) != 0 );
-			static_assert( odd_div( 2 ) == odd4( 2 ) );
-			static_assert( odd_div == odd4 );
+			constexpr auto odd_div = odd8.divide( odd6 );
+			static_assert( odd_div.quotient.every_2nd_coeff );
+			static_assert( odd_div.quotient( 2 ) != 0 );
+			static_assert( odd_div.quotient( 2 ) == odd4( 2 ) );
+			static_assert( odd_div.quotient == odd4 );
+			static_assert( odd_div.remainder == polynull<> );
 
-			constexpr auto odd_even_div = odd7 / even3;
-			static_assert( odd_even_div.every_2nd_coeff );
-			static_assert( odd_even_div( 2 ) != 0 );
-			static_assert( odd_even_div( 2 ) == odd6( 2 ) );
-			static_assert( odd_even_div == odd6 );
+			constexpr auto odd_even_div = odd7.divide( even3 );
+			static_assert( odd_even_div.quotient.every_2nd_coeff );
+			static_assert( odd_even_div.quotient( 2 ) != 0 );
+			static_assert( odd_even_div.quotient( 2 ) == odd6( 2 ) );
+			static_assert( odd_even_div.quotient == odd6 );
+			static_assert( odd_even_div.remainder == polynull<> );
 		}
-		namespace divide1 {
-			constexpr auto divisor  = polynomial(-1., 2, 8, -4, 2, 1, -1 );
-			constexpr auto dividend = polynomial( 0., 1, 2, 4 );
+		namespace divide_even_all {
+			constexpr auto divisor  = polynomial(-1., 0, 8, 0, 2, 0, -1 );
+			constexpr auto dividend = polynomial( 1, 2, 4, 8 );
 			constexpr auto divrem = divisor.divide( dividend );
 			static_assert( divrem.quotient*dividend + divrem.remainder == divisor );
+			static_assert( divrem.quotient(2)*dividend(2) + divrem.remainder(2) == divisor(2) );
 			static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
 			static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
 			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
 			static_assert( divrem.remainder.degree() == divisor.degree() - divrem.quotient.degree() - 1 );
 		}
-		namespace divide2 {
-			constexpr auto divisor  = polynomial(-1., 2, 8, -4, 2, 1, -1 );
-			constexpr auto dividend = polynomial( 8., 1, 2, 4, 1 );
+		namespace divide_even_even {
+			constexpr auto divisor  = polynomial(-1., 0, 8, 0, 2, 0, -1 );
+			constexpr auto dividend = polynomial( 1, 0, 4, 0, 2 );
 			constexpr auto divrem = divisor.divide( dividend );
 			static_assert( divrem.quotient*dividend + divrem.remainder == divisor );
+			static_assert( divrem.quotient(2)*dividend(2) + divrem.remainder(2) == divisor(2) );
 			static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
 			static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
 			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
-			static_assert( divrem.remainder.degree() == divisor.degree() - divrem.quotient.degree() - 1 );
+		}
+		namespace divide_even_odd {
+			constexpr auto divisor  = polynomial(-1., 0, 8, 0, 2, 0, -1 );
+			static_assert( divisor.degree() == 6 );
+			constexpr auto dividend = polynomial( 0, 1, 0, 4 );	// <<<<<<<<<<<<<<<<<<<<<<<<
+			static_assert( dividend.degree() == 3 );
+			constexpr auto divrem = divisor.divide( dividend );
+			static_assert( divrem.quotient*dividend + divrem.remainder == divisor );
+			static_assert( divrem.quotient(2)*dividend(2) + divrem.remainder(2) == divisor(2) );
+			static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
+			static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
+			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
+		}
+		namespace divide_odd_all {
+			constexpr auto divisor  = polynomial( 0.0, -1, 0, 8, 0, 2, 0, -1 );
+			constexpr auto dividend = polynomial( 1, 2, 4, 8 );
+			constexpr auto divrem = divisor.divide( dividend );
+			static_assert( divrem.quotient*dividend + divrem.remainder == divisor );
+			static_assert( divrem.quotient(2)*dividend(2) + divrem.remainder(2) == divisor(2) );
+			static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
+			static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
+			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
+		}
+		namespace divide_odd_even {
+			constexpr auto divisor  = polynomial( 0.0, -1, 0, 8, 0, 2, 0, -1 );
+			constexpr auto dividend = polynomial( 1, 0, 4, 0, 2 );
+			constexpr auto divrem = divisor.divide( dividend );
+			static_assert( divrem.quotient*dividend + divrem.remainder == divisor );
+			static_assert( divrem.quotient(2)*dividend(2) + divrem.remainder(2) == divisor(2) );
+			static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
+			static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
+			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
+		}
+		namespace divide_odd_odd {
+			constexpr auto divisor  = polynomial( 0.0, -1, 0, 8, 0, 2, 0, -1 );
+			constexpr auto dividend = polynomial( 0, 1, 0, 4 );
+			constexpr auto divrem = divisor.divide( dividend );
+			static_assert( divrem.quotient*dividend + divrem.remainder == divisor );
+			static_assert( divrem.quotient(2)*dividend(2) + divrem.remainder(2) == divisor(2) );
+			static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
+			static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
+			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
 		}
 	}
 	namespace poly::derivation {
