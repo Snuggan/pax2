@@ -43,29 +43,16 @@ namespace pax::test {
 			+	!check_output( polynomial(-1., 2, 3, -4, 5, 1, -1 ),	"-1 + 2x + 3x^2 - 4x^3 + 5x^4 + x^5 - x^6" )
 		);
 
-		// std::cerr << "\nOdd-odd:\n";
-		// out( pax::poly::chebyshev1< 11 > );
-		// out( pax::poly::chebyshev2<  5 > );
-		// out( pax::poly::chebyshev1< 11 >.divide( pax::poly::chebyshev2< 5 > ).quotient );
-		// out( pax::poly::chebyshev1< 11 >.divide( pax::poly::chebyshev2< 5 > ).remainder );
-		//
-		// std::cerr << "\nOdd-even:\n";
-		// out( pax::poly::chebyshev1< 11 > );
-		// out( pax::poly::chebyshev2<  6 > );
-		// out( pax::poly::chebyshev1< 11 >.divide( pax::poly::chebyshev2< 6 > ).quotient );
-		// out( pax::poly::chebyshev1< 11 >.divide( pax::poly::chebyshev2< 6 > ).remainder );
-		//
-		// std::cerr << "\nEven-odd:\n";
-		// out( pax::poly::chebyshev1< 10 > );
-		// out( pax::poly::chebyshev2<  5 > );
-		// out( pax::poly::chebyshev1< 10 >.divide( pax::poly::chebyshev2< 5 > ).quotient );
-		// out( pax::poly::chebyshev1< 10 >.divide( pax::poly::chebyshev2< 5 > ).remainder );
-		//
-		// std::cerr << "\nEven-even:\n";
-		// out( pax::poly::chebyshev1< 10 > );
-		// out( pax::poly::chebyshev2<  6 > );
-		// out( pax::poly::chebyshev1< 10 >.divide( pax::poly::chebyshev2< 6 > ).quotient );
-		// out( pax::poly::chebyshev1< 10 >.divide( pax::poly::chebyshev2< 6 > ).remainder );
+		constexpr auto divisor  = polynomial(-1., 0, 8, 0, 2, 0, -1 );
+		static_assert( divisor.degree() == 6 );
+		constexpr auto dividend = polynomial( 0, 1, 0, 4 );	// <<<<<<<<<<<<<<<<<<<<<<<<
+		static_assert( dividend.degree() == 3 );
+		constexpr auto divrem = divisor.divide( dividend );
+		DOCTEST_FAST_CHECK_EQ( divrem.quotient*dividend + divrem.remainder, divisor );
+		DOCTEST_FAST_CHECK_EQ( divrem.quotient(2)*dividend(2) + divrem.remainder(2), divisor(2) );
+		static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
+		static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
+		// static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
 	}
 
 }	// namespace pax

@@ -313,7 +313,7 @@ namespace pax {
 
 		/// Divide this polynomial by a scalar.
 		constexpr auto & operator/=( const F x_ )											noexcept		{
-			for( auto & x : *this )				   x /= x_;
+			for( auto & x : *this )					x /= x_;
 			return *this;
 		}
 
@@ -321,8 +321,8 @@ namespace pax {
 
 		template< typename Algo_, poly::floating F_, std::size_t N_quotient, std::size_t N_remainder >
 		struct DivisionResult {
-			Polynomial< Algo_, F_, N_quotient >			quotient{};
-			Polynomial< Algo,  F_, N_remainder >		remainder{};
+			Polynomial< Algo_, F_, N_quotient >		quotient{};
+			Polynomial< Algo,  F_, N_remainder >	remainder{};
 		};
 
 		/// Calculates both quotidient and remainder.
@@ -332,18 +332,16 @@ namespace pax {
 			using q_type	= typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type;
 			DivisionResult< typename q_type::algorithm, typename q_type::value_type, q_type::extent, 
 				q_type::is_static ? N_divisor - 1 : std::dynamic_extent > res{ *this / divisor };
-			const std::size_t			D_dividend	  = this->degree();
-			const std::size_t 			D_divisor	  = divisor.degree();
-			const std::size_t 			D			  = D_dividend - D_divisor + 1;
-			if constexpr( !q_type::is_static ) {
-				res.quotient .resize( D_dividend - D_divisor + 1 );
-				res.remainder.resize( D_divisor );
-			}
-			for( std::size_t d = 0; d < D_divisor; ++d ) {
-				res.remainder[ d ]					  = this->operator[]( d );
-				for( std::size_t i = 0; i < D; ++i )
-					if( ( i <= d ) && ( d - i <= D_divisor ) )
-						res.remainder[ d ]			 -= res.quotient[ i ] * divisor[ d - i ];
+			const std::size_t			d0		  = this->degree();
+			const std::size_t 			d1		  = divisor.degree();
+			const std::size_t 			d_		  = d0 - d1 + 1;
+			if constexpr( !q_type::is_static )		res.remainder.resize( d1 );
+			for( std::size_t d = 0; d < d1; ++d ) {
+				res.remainder[ d ]				  = this->operator[]( d );
+				for( std::size_t i = 0; i < d_; ++i )
+					if( ( i <= d ) && ( d - i <= d1 ) )
+						res.remainder[ d ]		  = fma< std::common_type_t< F, F_ > >( -res.quotient[ i ], 
+																		divisor[ d - i ], res.remainder[ d ] );
 			}
 			return res;
 		}
@@ -360,9 +358,12 @@ namespace pax {
 			const std::size_t			d1		  = p1_.degree();
 			const std::size_t			d		  = d0 - d1;
 			typename mul_div_type< Algo_, F_, N_, N - N_ + 1 >::type	q{};
-			if constexpr( !q.is_static )			q.resize( d + 1 );
-			const auto temp = p0_[ d0 ] / p1_[ d1 ];
-			q[ d ]								  = temp;
+			// Divisor's leading coefficient cannot be zero for statically sized polynoms:
+			if constexpr( q.is_static ) {	if( d1 + !N_ != N_ ) 
+				q[d] = bool( "Divisor's leading coefficient cannot be zero for statically sized polynoms." )/p1_[d1];
+			} else									q.resize( d + 1 );
+
+			q[ d ]								  = p0_[ d0 ] / p1_[ d1 ];
 			for( std::size_t i=d; i>0; ) {
 				--i;
 				q[ i ]							  = p0_[ d1 + i ];
@@ -767,7 +768,7 @@ namespace pax::poly::test {
 		namespace divide_even_odd {
 			constexpr auto divisor  = polynomial(-1., 0, 8, 0, 2, 0, -1 );
 			static_assert( divisor.degree() == 6 );
-			constexpr auto dividend = polynomial( 0, 1, 0, 4 );	// <<<<<<<<<<<<<<<<<<<<<<<<
+			constexpr auto dividend = polynomial( 0, 1, 0, 4 );
 			static_assert( dividend.degree() == 3 );
 			constexpr auto divrem = divisor.divide( dividend );
 			static_assert( divrem.quotient*dividend + divrem.remainder == divisor );
