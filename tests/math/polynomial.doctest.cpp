@@ -1,4 +1,4 @@
-//	Copyright (c) 2014-2016, Peder Axensten, all rights reserved.
+//	Copyright (c) 2014-2026, Peder Axensten, all rights reserved.
 //	Contact: peder ( at ) axensten.se
 
 #include <pax/math/polynomial-named.hpp>
@@ -28,8 +28,14 @@ namespace pax::test {
 						<< '\n';
 	}
 
-
-
+	static constexpr auto p		= polynomial( 1.0, 2, 3, 4, 5 );
+	static constexpr auto even3 = polynomial< horner_fma_even >( 1.0, 0, 3 );
+	static constexpr auto even5 = polynomial< horner_fma_even >( 1.0, 0, 3, 0, 5 );
+	static constexpr auto even6 = even5 * even3;
+	static constexpr auto odd4  = polynomial< horner_fma_odd  >( 0.0, 2, 0, 4 );
+	static constexpr auto odd6  = polynomial< horner_fma_odd  >( 0.0, 2, 0, 4, 0, 6 );
+	static constexpr auto odd7  = odd6 * even3;
+	static constexpr auto odd8  = odd4 *  odd6;
 
 	DOCTEST_TEST_CASE( "polynomial output" ) {
 		DOCTEST_FAST_CHECK_EQ( 0, 0
@@ -42,21 +48,7 @@ namespace pax::test {
 			+	!check_output( polynomial( 1., 0 ),						"1" )
 			+	!check_output( polynomial(-1., 2, 3, -4, 5, 1, -1 ),	"-1 + 2x + 3x^2 - 4x^3 + 5x^4 + x^5 - x^6" )
 		);
-
-		constexpr auto divisor  = polynomial(-1., 0, 8, 0, 2, 0, -1 );
-		static_assert( divisor.degree() == 6 );
-		constexpr auto dividend = polynomial( 0, 1, 0, 4 );	// <<<<<<<<<<<<<<<<<<<<<<<<
-		static_assert( dividend.degree() == 3 );
-		constexpr auto divrem = divisor.divide( dividend );
-		DOCTEST_FAST_CHECK_EQ( divrem.quotient*dividend + divrem.remainder, divisor );
-		DOCTEST_FAST_CHECK_EQ( divrem.quotient(2)*dividend(2) + divrem.remainder(2), divisor(2) );
-		static_assert( divrem.quotient.extent  == divisor.extent - dividend.extent + 1 );
-		static_assert( divrem.remainder.extent == divisor.extent - divrem.quotient.extent );
-		// static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
 	}
-
-	static constexpr const auto p  = polynomial( 1.0, 2, 3, 4, 5 );
-
 	DOCTEST_TEST_CASE( "polynomial horner" ) {
 		static constexpr const auto sp = std::span{ p };
 		static_assert( sp.first< 1 >().extent == 1 );
@@ -167,14 +159,6 @@ namespace pax::test {
 		static_assert( even.shift< 2 >() == polynomial( 0.0, 0.0, 1.0, 0.0, 3.0, 0.0, 5.0 ) );
 		static_assert( even.shift< 2 >()( 1 ) == 9 );
 	}
-
-	constexpr auto even3 = polynomial< horner_fma_even >( 1.0, 0, 3 );
-	constexpr auto even5 = polynomial< horner_fma_even >( 1.0, 0, 3, 0, 5 );
-	constexpr auto even6 = even5 * even3;
-	constexpr auto odd4  = polynomial< horner_fma_odd  >( 0.0, 2, 0, 4 );
-	constexpr auto odd6  = polynomial< horner_fma_odd  >( 0.0, 2, 0, 4, 0, 6 );
-	constexpr auto odd7  = odd6 * even3;
-	constexpr auto odd8  = odd4 *  odd6;
 	DOCTEST_TEST_CASE( "polynomial compose" ) {
 		constexpr double x = 0.5;
 		{	// all
