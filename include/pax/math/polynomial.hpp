@@ -118,9 +118,9 @@ namespace pax {
 																			std::array < std::decay_t< F >, N > > {
 		template< bool Addition, typename Algo_, poly::floating F_, std::size_t N_ >
 		[[nodiscard]] constexpr auto do_add_sub( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
-			// If Alg0 and Algo1 are the same, use it.
-			using Algo2 = std::conditional_t< std::is_same_v< Algo, Algo_ >, Algo, typename poly::what_all_coeffs< Algo >::type >;
-			Polynomial< Algo2, std::decay_t< std::common_type_t< F, F_ > >, std::max( N, N_ ) >	p{};
+			// If Algo and Algo_ are the same, use it.
+			using A = std::conditional_t<std::is_same_v<Algo, Algo_>, Algo, typename poly::what_all_coeffs<Algo>::type >;
+			Polynomial< A, std::decay_t< std::common_type_t< F, F_> >, std::max( N, N_ ) >	p{};
 			if constexpr( !p.is_static )			p.resize( std::max( this->size(), p_.size() ) );
 
 			auto 									itr = p.begin();
@@ -148,8 +148,8 @@ namespace pax {
 		class compose_type { 
 			template< typename Meta0, typename Meta1 >			struct compose	: poly::what_all_coeffs < Algo > {};
 			template< bool A >	struct compose< meta< true, false >, meta< A, !A > > : poly::what_even_coeffs< Algo > {};
-			template< bool A >	struct compose< meta< false, true >, meta< A, !A > > : // gcc want at least one template argument. 
-										std::conditional_t< A, poly::what_even_coeffs< Algo >, poly::what_odd_coeffs< Algo > > {};
+			template< bool A >	struct compose< meta< false, true >, meta< A, !A > > : // gcc want at one template argument. 
+									std::conditional_t< A, poly::what_even_coeffs< Algo >, poly::what_odd_coeffs< Algo > > {};
 			using compose_t   = compose< metaA< Algo >, metaA< Algo_ > >::type;
 			static constexpr std::size_t R = !N ? 0 : !N_ ? 1 : ( N - 1 ) * ( N_ - 1 ) + 1;
 		public:
@@ -202,24 +202,10 @@ namespace pax {
 			return res;
 		}
 
-		/// Add another polynomial to this one.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >						requires( N >= N_ )
-		constexpr auto & operator+=( const Polynomial< Algo_, F_, N_ > & p_ )				noexcept		{
-			if constexpr( !is_static )	this->resize( std::max( this->size(), p_.size() ) );
-			for( auto itr = this->begin(); const auto x : p_ )	*( itr++ ) += x;
-			return *this;
-		}
-
 		/// Add a scalar to this polynomial.
 		constexpr auto & operator+=( const F x_ )											noexcept		{
 			for( auto & x : *this )					x += x_;
 			return *this;
-		}
-
-		/// Add a polynomial to another.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
-		[[nodiscard]] constexpr auto operator+( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
-			return do_add_sub< true >( p_ );
 		}
 
 		/// Add a polynomial and a scalar.
@@ -233,24 +219,24 @@ namespace pax {
 			const Polynomial					  & p_
 		) noexcept {	return p_ + x_;				}
 
-		/// Subtract another polynomial from this one.
+		/// Add another polynomial to this one.
 		template< typename Algo_, poly::floating F_, std::size_t N_ >						requires( N >= N_ )
-		constexpr auto & operator-=( const Polynomial< Algo_, F_, N_ > & p_ )				noexcept		{
+		constexpr auto & operator+=( const Polynomial< Algo_, F_, N_ > & p_ )				noexcept		{
 			if constexpr( !is_static )	this->resize( std::max( this->size(), p_.size() ) );
-			for( auto itr = this->begin(); const auto x : p_ )	*( itr++ ) -= x;
+			for( auto itr = this->begin(); const auto x : p_ )	*( itr++ ) += x;
 			return *this;
+		}
+
+		/// Add a polynomial to another.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		[[nodiscard]] constexpr auto operator+( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
+			return do_add_sub< true >( p_ );
 		}
 
 		/// Subtract a scalar from this polynomial.
 		constexpr auto & operator-=( const F x_ )											noexcept		{
 			for( auto & x : *this )					x -= x_;
 			return *this;
-		}
-
-		/// Subtract a polynomial from another.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
-		[[nodiscard]] constexpr auto operator-( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
-			return do_add_sub< false >( p_ );
 		}
 
 		/// Subtract a polynomial and a scalar.
@@ -267,11 +253,36 @@ namespace pax {
 			return p_;
 		}
 
+		/// Subtract another polynomial from this one.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >						requires( N >= N_ )
+		constexpr auto & operator-=( const Polynomial< Algo_, F_, N_ > & p_ )				noexcept		{
+			if constexpr( !is_static )	this->resize( std::max( this->size(), p_.size() ) );
+			for( auto itr = this->begin(); const auto x : p_ )	*( itr++ ) -= x;
+			return *this;
+		}
+
+		/// Subtract a polynomial from another.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		[[nodiscard]] constexpr auto operator-( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
+			return do_add_sub< false >( p_ );
+		}
+
 		/// Multiply this polynomial by a scalar.
 		constexpr auto & operator*=( const F x_ ) 											noexcept		{
 			for( auto & x : *this )					x *= x_;
 			return *this;
 		}
+
+		/// Multiply a polynomial by a scalar.
+		[[nodiscard]] constexpr auto operator*( const F x_ )								const noexcept	{
+			return Polynomial( *this ) *= x_;
+		}
+
+		/// Multiply a polynomial by a scalar.
+		[[nodiscard]] friend constexpr auto operator*(
+			const std::type_identity_t< F >			x_,
+			const Polynomial					  & p_
+		) noexcept {	return p_ * x_;				}
 
 		/// Multiply two polunomials.
 		template< typename Algo_, poly::floating F_, std::size_t N_ >
@@ -296,47 +307,10 @@ namespace pax {
 			}
 		}
 
-		/// Multiply a polynomial by a scalar.
-		[[nodiscard]] constexpr auto operator*( const F x_ )								const noexcept	{
-			return Polynomial( *this ) *= x_;
-		}
-
-		/// Multiply a polynomial by a scalar.
-		[[nodiscard]] friend constexpr auto operator*(
-			const std::type_identity_t< F >			x_,
-			const Polynomial					  & p_
-		) noexcept {	return p_ * x_;				}
-
 		/// Divide this polynomial by a scalar.
 		constexpr auto & operator/=( const F x_ )											noexcept		{
 			for( auto & x : *this )					x /= x_;
 			return *this;
-		}
-
-		/// Division.
-		/// "A Generalization of Synthetic Division and A General Theorem of Division of Polynomials", by Lianghuo Fan.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
-			requires( ( ( N >= N_ ) || ( N_ == std::dynamic_extent ) ) && ( N_ > 0 ) )
-		[[nodiscard]] constexpr auto operator/( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
-			const std::size_t			d0		  = this->degree();
-			const std::size_t			d1		  = p_.degree();
-			const std::size_t			d		  = d0 - d1;
-			typename mul_div_type< Algo_, F_, N_, N - N_ + 1 >::type	q{};
-			// Divisor's leading coefficient cannot be zero for statically sized polynoms:
-			if constexpr( q.is_static ) {	if( d1 + !N_ != N_ ) 
-				q[d] = bool( "Divisor's leading coefficient cannot be zero for statically sized polynoms." )/p_[d1];
-			} else									q.resize( d + 1 );
-
-			q[ d ]								  = this->operator[]( d0 ) / p_[ d1 ];
-			for( std::size_t i=d; i>0; ) {
-				--i;
-				q[ i ]							  = this->operator[]( d1 + i );
-				const std::size_t 		stop	  = ( ( d < d1 ) || ( d0-i <= d1+d1 ) ) ? d-i : d1;
-				for( std::size_t j=1; j<=stop; ++j ) 
-					q[ i ]						  = fma< std::common_type_t< F, F_ > >( -q[ i + j ], p_[ d1 - j ], q[ i ] );
-				q[ i ] 							 /= p_[ d1 ];
-			}
-			return q;
 		}
 
 		/// Divide a polynomial by a scalar.
@@ -344,10 +318,36 @@ namespace pax {
 			return Polynomial( *this ) /= x_;
 		}
 
+		/// Division.
+		/// "A Generalization of Synthetic Division and A General Theorem of Division of Polynomials", by Lianghuo Fan.
+		template< typename Algo_, poly::floating F_, std::size_t N_divisor >
+			requires( ( ( N >= N_divisor ) || ( N_divisor == std::dynamic_extent ) ) && ( N_divisor > 0 ) )
+		[[nodiscard]] constexpr auto operator/( const Polynomial< Algo_, F_, N_divisor > & divisor ) const noexcept {
+			const std::size_t			d0		  = this->degree();
+			const std::size_t			d1		  = divisor.degree();
+			const std::size_t			d		  = d0 - d1;
+			typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type	q{};
+			// Divisor's leading coefficient cannot be zero for statically sized polynoms:
+			if constexpr( q.is_static ) {	if( d1 + !N_divisor != N_divisor ) 
+				q[d] = bool( "Divisor's leading coefficient cannot be zero for statically sized polynoms." )/divisor[d1];
+			} else									q.resize( d + 1 );
+
+			q[ d ]								  = this->operator[]( d0 ) / divisor[ d1 ];
+			for( std::size_t i=d; i>0; ) {
+				--i;
+				q[ i ]							  = this->operator[]( d1 + i );
+				const std::size_t 		stop	  = ( ( d < d1 ) || ( d0-i <= d1+d1 ) ) ? d-i : d1;
+				for( std::size_t j=1; j<=stop; ++j ) 
+					q[ i ]						  = fma< std::common_type_t< F, F_ > >( -q[ i + j ], divisor[ d1 - j ], q[ i ] );
+				q[ i ] 							 /= divisor[ d1 ];
+			}
+			return q;
+		}
+
 		/// Calculates both quotidient and remainder.
 		template< typename Algo_, poly::floating F_, std::size_t N_divisor >
 			requires( ( ( N >= N_divisor ) || ( N_divisor == std::dynamic_extent ) ) && ( N_divisor > 0 ) )
-		constexpr auto divide( Polynomial< Algo_, F_, N_divisor > divisor ) const noexcept	{
+		[[nodiscard]] constexpr auto divide( const Polynomial< Algo_, F_, N_divisor > & divisor ) const noexcept {
 			using q_type	= typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type;
 			DivisionResult< typename q_type::algorithm, typename q_type::value_type, q_type::extent, 
 				q_type::is_static ? N_divisor - 1 : std::dynamic_extent > res{ *this / divisor };
@@ -371,8 +371,8 @@ namespace pax {
 			if constexpr( N == 0 )					return *this;
 			else {
 				static constexpr std::size_t 		N0 = !is_static ? N : std::max< int >( int( N ) + n, 0 );
-				using Algo2						  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
-				Polynomial< Algo2, F, N0 >			res{};
+				using A							  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
+				Polynomial< A, F, N0 >				res{};
 				if constexpr( !res.is_static )		res.resize( std::max( this->size() + n, 0 ) );
 				if constexpr( n >= 0 )				std::copy( this->begin(),	 this->end(), res.begin() + n );
 				else if( this->size() > -n )		std::copy( this->begin() - n, this->end(), res.begin()	 );
@@ -484,7 +484,7 @@ namespace pax {
 		const std::span< F, N >					sp_ 
 	) {	return out_ << std::format( "{}", polynomial( sp_ ) );				}
 
-}	// namespace std
+}	// namespace pax
 namespace std {
 	template< typename Algo, pax::poly::floating F, std::size_t N >
 	struct formatter< pax::Polynomial< Algo, F, N > > : formatter< string > {
