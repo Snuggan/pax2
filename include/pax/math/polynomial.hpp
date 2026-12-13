@@ -409,24 +409,39 @@ namespace pax {
 			}
 		}
 
+		/// Greatest common divisor of two polynomials.
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		/*[[nodiscard]]*/ friend constexpr auto gcd(
+			const Polynomial					  & p0_,
+			const Polynomial< Algo_, F_, N_ >	  & p1_
+		) noexcept;
+			// {
+			// 	while b is not zero {
+			// 		r = remainder( a, b );
+			// 		a = b;
+			// 		b = r;
+			// 	}
+			// 	return a / leading_coefficient( a )  // make monic
+			// }
+
 		/// Compare two polynomials for equality. 
-		template< typename Algo1, poly::floating F1, std::size_t N1 >
-		[[nodiscard]] constexpr bool operator==( const Polynomial< Algo1, F1, N1 > & o_ ) 	const noexcept	{
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		[[nodiscard]] constexpr bool operator==( const Polynomial< Algo_, F_, N_ > & o_ ) 	const noexcept	{
 			const std::size_t 		deg0{ this->degree() }, deg1{ o_.degree() };
 			return  ( deg0 || deg1 )
 				?	std::ranges::equal(	this->begin(), this->begin() + deg0 + !this->empty(), 
 										o_.   begin(), o_.   begin() + deg1 + !   o_.empty() )
-				:	( this->empty() ? F{} : this->front() ) == ( o_.empty() ? F1{} : o_.front() );
+				:	( this->empty() ? F{} : this->front() ) == ( o_.empty() ? F_{} : o_.front() );
 		}
 
 		/// Lexicographically compare two polynomials. The comparison starts with the highest degree items. 
-		template< typename Algo1, poly::floating F1, std::size_t N1 >
-		[[nodiscard]] constexpr auto operator<=>( const Polynomial< Algo1, F1, N1 > & o_ ) 	const noexcept	{
+		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		[[nodiscard]] constexpr auto operator<=>( const Polynomial< Algo_, F_, N_ > & o_ ) 	const noexcept	{
 			const std::size_t 		deg0{ this->degree() }, deg1{ o_.degree() };
 			return  ( deg0 || deg1 )
 				?	std::lexicographical_compare_three_way(	this->begin(),	this->begin() + deg0 + !this->empty(), 
 															o_.   begin(),	o_.   begin() + deg1 + !   o_.empty() )
-				:	( this->empty() ? F{} : this->front() ) <=> ( o_.empty() ? F1{} : o_.front() );
+				:	( this->empty() ? F{} : this->front() ) <=> ( o_.empty() ? F_{} : o_.front() );
 		}
 	};	
 
@@ -630,12 +645,12 @@ namespace pax {
 		/// Euler polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
 		template< std::size_t N, typename X = double >
 		constexpr auto Euler() {
-			constexpr auto				bern = Bernoulli< N+1, X >();
-			constexpr X					pre  = X( 2 )/( N+1 );
-			static_assert( N < 64, "Not yet implemented for N >= 64." );
-			X							twos = ( 1u << N )*pre*4;
+			static constexpr auto		bern = Bernoulli< N+1, X >();
+			static constexpr X			pre  = X( 2 )/( N+1 );
 			Polynomial< horner_default, X, N+1 >	res{};
-			for( std::size_t i{}; i<=N; ++i )		res[ i ] = X( bern[ i ] )*( pre - ( twos *= 0.5 ) );
+			static_assert( N < 64, "Not yet implemented for N >= 64." );
+			X							twos =		pre;
+			for( std::size_t i=N; i>0; i-- )		res[ i ] = X( bern[ i ] )*( pre - ( twos *= 2 ) );
 			return res;
 		}
 		template< std::size_t N, floating X = double >
@@ -652,7 +667,7 @@ namespace pax {
 		/// Probabilist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, floating X = double >
-		constexpr auto hermite1		  = hermite1< N-1, X >.template shift< 1 >() - (N-1)*hermite1< N-2, X >;
+		constexpr auto hermite1		  =   hermite1< N-1, X >.template shift< 1 >() - (N-1)*hermite1< N-2, X >;
 		template< floating X >	constexpr auto hermite1< 0, X > = high_one< 0, X >;
 		template< floating X >	constexpr auto hermite1< 1, X > = high_one< 1, X >;
 
