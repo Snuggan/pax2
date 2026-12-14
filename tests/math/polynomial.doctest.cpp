@@ -20,11 +20,15 @@ namespace pax::test {
 
 	template< typename Algo, poly::floating F, std::size_t N >
 	void out( const Polynomial< Algo, F, N > & p_ ) {
-		std::cerr << p_ << ( poly:: is_odd_coeffs< Algo > ? " odd"  : "" )
-						<< ( poly::is_even_coeffs< Algo > ? " even" : "" ) 
-						<< ", extent " << p_.extent
-						<< ". degree " << p_.degree()
-						<< '\n';
+		static constexpr const char* const coeffs[ 3 ] = { "only odd", "only even", "all" };
+		std::cerr << p_ << "   (" << coeffs[ poly::is_odd_coeffs< Algo > + 2*poly::is_even_coeffs< Algo > - 1 ] << " coeffs"
+						<< ", degree " << p_.degree()
+						<< ", size " << p_.size()
+						<< ")\n";
+	}
+	template< typename Algo, poly::floating F, std::size_t N >
+	void out( const char * prefix, const Polynomial< Algo, F, N > & p_ ) {
+		std::cerr << prefix;		out( p_ );;
 	}
 
 	static constexpr auto p		= polynomial( 1.0, 2, 3, 4, 5 );
@@ -34,7 +38,7 @@ namespace pax::test {
 	static constexpr auto odd4  = polynomial< horner_fma_odd  >( 0.0, 2, 0, 4 );
 	static constexpr auto odd6  = polynomial< horner_fma_odd  >( 0.0, 2, 0, 4, 0, 6 );
 	static constexpr auto odd7  = odd6 * even3;
-	static constexpr auto odd8  = odd4 *  odd6;
+	static constexpr auto even8 = odd4 *  odd6;
 
 	DOCTEST_TEST_CASE( "polynomial output" ) {
 		DOCTEST_FAST_CHECK_EQ( 0, 0
@@ -241,7 +245,7 @@ namespace pax::test {
 			static_assert( even_div.quotient == even5 );
 			static_assert( even_div.remainder == polynull<> );
 
-			constexpr auto odd_div = odd8.divide( odd6 );
+			constexpr auto odd_div = even8.divide( odd6 );
 			static_assert( odd_div.quotient.every_2nd_coeff );
 			static_assert( odd_div.quotient( 2 ) != 0 );
 			static_assert( odd_div.quotient( 2 ) == odd4( 2 ) );
@@ -319,6 +323,15 @@ namespace pax::test {
 			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
 		}
 	}
+	DOCTEST_TEST_CASE( "polynomial inverse_series" ) {
+		constexpr auto p_ = p;
+		std::cerr << "p:              ";	out( p_ );
+		constexpr auto p_inv = p_.inverse_series();
+		out( "p_inv:          ", p_inv );
+		out( "multiplication: ", p_ * p_inv );
+		out( "quotient:       ", p_.divide( p_inv ).quotient );
+		out( "remainder:      ", p_.divide( p_inv ).remainder );
+	}
 	DOCTEST_TEST_CASE( "polynomial derivation" ) {
 		constexpr auto pp0	  = Polynomial< horner_fma, double, 0 >();
 		static_assert( pp0 == pp0.derivate() );
@@ -341,6 +354,37 @@ namespace pax::poly::test {
 	template< double a, unsigned k, unsigned N >	constexpr double mula = ( a + k )*mula< a, k+1, N >;
 	template< double a, unsigned N >				constexpr double mula< a, N, N > = a + N;
 		
+	DOCTEST_TEST_CASE( "polynomial Fraction" ) {
+		static_assert( double(  Fraction{} ) 			==  0 );
+		static_assert( double(  Fraction{  2 } ) 		==  2 );
+		static_assert( double(  Fraction{  2,  4 } ) 	==  0.5 );
+		static_assert( double( +Fraction{  2,  4 } ) 	==  0.5 );
+		static_assert( double( -Fraction{  2,  4 } ) 	== -0.5 );
+		static_assert( double(  Fraction{ -2,  4 } ) 	== -0.5 );
+		static_assert( double(  Fraction{ -2, -4 } ) 	==  0.5 );
+		static_assert( double(  Fraction{  2, -4 } ) 	== -0.5 );
+		static_assert( double(  Fraction{  6,  8 } ) 	==  6./8 );
+
+		static_assert( double(  Fraction{  2,  4 } + Fraction{  3,  2 } ) 	==  2 );
+		static_assert( double(  Fraction{  2,  4 } - Fraction{  3,  2 } ) 	== -1 );
+		static_assert( double(  Fraction{  2,  4 } + Fraction{  3, -2 } ) 	== -1 );
+		static_assert( double(  Fraction{  2,  4 } - Fraction{ -3,  2 } ) 	==  2 );
+
+		static_assert( double(  Fraction{  2,  4 } * Fraction{  3,  2 } ) 	==  0.75 );
+		static_assert( double(  Fraction{  2,  4 } / Fraction{  3,  2 } ) 	==  1./3 );
+		static_assert( double(  Fraction{  2,  4 } * Fraction{  3, -2 } ) 	== -0.75 );
+		static_assert( double(  Fraction{  2,  4 } / Fraction{ -3,  2 } ) 	== -1./3 );
+
+		static_assert( double(  Fraction{  2,  4 } + 1 ) 	==  1.5 );
+		static_assert( double(  Fraction{  2,  4 } - 1 ) 	== -0.5 );
+		static_assert( double(  Fraction{  2,  4 } * 2 ) 	==  1   );
+		static_assert( double(  Fraction{  2,  4 } / 2 ) 	==  0.25 );
+
+		static_assert( double(  1 + Fraction{  2,  4 } ) 	==  1.5 );
+		static_assert( double(  1 - Fraction{  2,  4 } ) 	==  0.5 );
+		static_assert( double(  2 * Fraction{  2,  4 } ) 	==  1   );
+		static_assert( double(  2 / Fraction{  2,  4 } ) 	==  4   );
+	}
 	DOCTEST_TEST_CASE( "polynomial abel" ) {
 		static_assert( !abel< 6 >( 1 ).every_2nd_coeff );
 		static_assert( abel< 6 >( 2 ) == polynomial( 0.0, -248832, 103680, -17280, 1440, -60, 1 ) );
