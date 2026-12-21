@@ -11,6 +11,11 @@ namespace pax::test {
 	DOCTEST_TEST_CASE( "Rational basics" ) {
 		static_assert( Rational{} 				==  Rational{ 0, 1 } );
 		static_assert( Rational{ 2 } 			==  Rational{ 2, 1 } );
+		DOCTEST_FAST_CHECK_EQ( Rational{  0.0 }, Rational{  0,  1 } );
+		DOCTEST_FAST_CHECK_EQ( Rational{  0.5 }, Rational{  1,  2 } );
+		DOCTEST_FAST_CHECK_EQ( Rational{ -0.5 }, Rational{ -1,  2 } );
+		DOCTEST_FAST_CHECK_EQ( Rational{  0.000'01, 10'00'000 }, Rational{  1, 100'000 } );
+		DOCTEST_FAST_CHECK_EQ( Rational{ -0.000'01, 10'00'000 }, Rational{ -1, 100'000 } );
 
 		static_assert( double(  Rational{} ) 				==  0 );
 		static_assert( double(  Rational{  2 } ) 			==  2 );
@@ -26,10 +31,10 @@ namespace pax::test {
 		static_assert(			Rational{ -2, -4 }.num() 	==  1 );
 		static_assert(			Rational{  2, -4 }.num() 	== -1 );
 		static_assert(			Rational{ -2, -4 }.num() 	==  1 );
-		static_assert(			Rational{ -2,  4 }.denum()	==  2 );
-		static_assert(			Rational{ -2, -4 }.denum()	==  2 );
-		static_assert(			Rational{  2, -4 }.denum()	==  2 );
-		static_assert(			Rational{ -2, -4 }.denum()	==  2 );
+		static_assert(			Rational{ -2,  4 }.denom()	==  2 );
+		static_assert(			Rational{ -2, -4 }.denom()	==  2 );
+		static_assert(			Rational{  2, -4 }.denom()	==  2 );
+		static_assert(			Rational{ -2, -4 }.denom()	==  2 );
 	}
 	DOCTEST_TEST_CASE( "Rational cast" ) {
 		// std::trunc, std::floor, std::ceil, std::round are not yet constexpr.
@@ -138,6 +143,8 @@ namespace pax::test {
 		
 		static_assert( max( Rational{ 5, 7 }, Rational{ 5, 8 } ) == Rational{ 5, 7 } );
 		static_assert( min( Rational{ 5, 7 }, Rational{ 5, 8 } ) == Rational{ 5, 8 } );
+		static_assert( dim( Rational{ 6, 7 }, Rational{ 5, 7 } ) == Rational{ 1, 7 } );
+		static_assert( dim( Rational{ 5, 7 }, Rational{ 6, 7 } ) == Rational{} );
 	}
 	DOCTEST_TEST_CASE( "Rational arithmetics" ) {
 		static_assert( ++Rational{  2,  4 } == Rational{  3,  2 } );
@@ -165,9 +172,22 @@ namespace pax::test {
 		static_assert( double(  2 * Rational{  2,  4 } ) 	==  1   );
 		static_assert( double(  2 / Rational{  2,  4 } ) 	==  4   );
 
-		static_assert( pow( Rational{ 3, 2 },  0 ) 	==  Rational{  1,  1 } );
-		static_assert( pow( Rational{ 3, 2 },  3 ) 	==  Rational{ 27,  8 } );
-		static_assert( pow( Rational{ 3, 2 }, -3 ) 	==  Rational{  8, 27 } );
+		static_assert( Rational{ -7, 4 }.invert()		 	== Rational{ -4, 7 }   );
+		static_assert( Rational{  7, 4 } / -1			 	== Rational{ -7, 4 }   );
+		static_assert( Rational{ -7, 4 } / -1			 	== Rational{  7, 4 }   );
+		static_assert(  1 / Rational{ -7, 4 }				== Rational{ -4, 7 }   );
+		static_assert( -1 / Rational{ -7, 4 }				== Rational{  4, 7 }   );
+		static_assert( -1 / Rational{  7, 4 }				== Rational{ -4, 7 }   );
+		static_assert(  Rational{  1 } / Rational{ -7, 4 }	== Rational{ -4, 7 }   );
+		static_assert(  Rational{ -1 } / Rational{ -7, 4 }	== Rational{  4, 7 }   );
+
+		static_assert( pow( Rational{ 3, 2 }, -3 ) 	==  Rational{   8, 27 } );
+		static_assert( pow( Rational{ 3, 2 },  0 ) 	==  Rational{   1,  1 } );
+		static_assert( pow( Rational{ 3, 2 },  1 ) 	==  Rational{   3,  2 } );
+		static_assert( pow( Rational{ 3, 2 },  2 ) 	==  Rational{   9,  4 } );
+		static_assert( pow( Rational{ 3, 2 },  3 ) 	==  Rational{  27,  8 } );
+		static_assert( pow( Rational{ 3, 2 },  4 ) 	==  Rational{  81, 16 } );
+		static_assert( pow( Rational{ 3, 2 },  5 ) 	==  Rational{ 243, 32 } );
 	}
 	DOCTEST_TEST_CASE( "Rational output" ) {
 		DOCTEST_FAST_CHECK_EQ( std::format( "{}", Rational{  8 } ),		"8" );
