@@ -2,11 +2,18 @@
 //	Contact: peder ( at ) axensten.se
 
 #include <pax/math/polynomial.hpp>
+#include <pax/math/rational.hpp>
 #include <pax/doctest.hpp>
 
 
 namespace pax::test {
-	template< typename Algo, pax::poly::floating F, std::size_t N >
+	
+	template< typename Algo, poly::algebraic F, std::size_t N >
+	auto dynamic( const Polynomial< Algo, F, N > & p_ ) {
+		return polynomial( std::span( p_.data(), p_.degree() + !p_.empty() ) );
+	}
+
+	template< typename Algo, pax::poly::algebraic F, std::size_t N >
 	bool check_output(
 		const Polynomial< Algo, F, N >	  & p_,
 		const auto							str_
@@ -18,7 +25,7 @@ namespace pax::test {
 		return true;
 	}
 
-	template< typename Algo, poly::floating F, std::size_t N >
+	template< typename Algo, poly::algebraic F, std::size_t N >
 	void out( const Polynomial< Algo, F, N > & p_ ) {
 		static constexpr const char* const coeffs[ 3 ] = { "only odd", "only even", "all" };
 		std::cerr << p_ << "   (" << coeffs[ poly::is_odd_coeffs< Algo > + 2*poly::is_even_coeffs< Algo > - 1 ] << " coeffs"
@@ -26,12 +33,13 @@ namespace pax::test {
 						<< ", size " << p_.size()
 						<< ")\n";
 	}
-	template< typename Algo, poly::floating F, std::size_t N >
+	template< typename Algo, poly::algebraic F, std::size_t N >
 	void out( const char * prefix, const Polynomial< Algo, F, N > & p_ ) {
 		std::cerr << prefix;		out( p_ );;
 	}
 
 	static constexpr auto p		= polynomial( 1.0, 2, 3, 4, 5 );
+	static constexpr auto prat  = polynomial( Rational( 1, 2 ), Rational( 3, 4 ), Rational( 5, 8 ) );
 	static constexpr auto even3 = polynomial< horner_fma_even >( 1.0, 0, 3 );
 	static constexpr auto even5 = polynomial< horner_fma_even >( 1.0, 0, 3, 0, 5 );
 	static constexpr auto even6 = even5 * even3;
@@ -50,6 +58,8 @@ namespace pax::test {
 			+	!check_output( polynomial( 0., 1, 0, 3 ),				"x + 3x^3" )
 			+	!check_output( polynomial( 1., 0 ),						"1" )
 			+	!check_output( polynomial(-1., 2, 3, -4, 5, 1, -1 ),	"-1 + 2x + 3x^2 - 4x^3 + 5x^4 + x^5 - x^6" )
+			+	!check_output( prat,									"(1/2) + (3/4)x + (5/8)x^2" )
+			+	!check_output( prat.cast< double >(),					"0.5 + 0.75x + 0.625x^2" )
 		);
 	}
 	DOCTEST_TEST_CASE( "polynomial horner" ) {
@@ -94,6 +104,14 @@ namespace pax::test {
 		static_assert( horner_fma_odd ()( sp.first( 3 ), 2 ) ==	4 );
 		static_assert( horner_fma_odd ()( sp.first( 4 ), 2 ) ==	4 + 32 );
 		static_assert( horner_fma_odd ()( sp.first( 5 ), 2 ) ==	4 + 32 );
+	}
+	DOCTEST_TEST_CASE( "polynomial basic" ) {
+		static_assert( poly::algebraic< int > );
+		static_assert( poly::algebraic< unsigned > );
+		static_assert( poly::algebraic< double > );
+		static_assert( poly::algebraic< Rational > );
+
+		static_assert( prat( Rational( 2 ) ) == Rational( 9, 2 ) );
 	}
 	DOCTEST_TEST_CASE( "polynomial comparison" ) {
 		using pax::polynull;
@@ -237,6 +255,13 @@ namespace pax::test {
 		static_assert( pp / p2 == p );
 		static_assert( p / 2 == polynomial( 0.5, 1, 1.5, 2, 2.5 ) );
 
+		{	// Dynamic polynomial
+			const auto dividend = dynamic( polynomial( 13, 2, 7, 11 ) );
+			const auto divisor  = dynamic( p )*dividend;
+			const auto divrem = divisor.divide( dividend );
+			DOCTEST_FAST_CHECK_EQ( divrem.quotient,  p );
+			DOCTEST_FAST_CHECK_EQ( divrem.remainder, polynull<> );
+		}
 		{	// Preservation of even/odd.
 			constexpr auto even_div = even6.divide( even3 );
 			static_assert( even_div.quotient.every_2nd_coeff );
@@ -323,14 +348,21 @@ namespace pax::test {
 			static_assert( divrem.quotient.degree()  == divisor.degree() - dividend.degree() );
 		}
 	}
-	DOCTEST_TEST_CASE( "polynomial inverse_series" ) {
-		constexpr auto p_ = p;
-		std::cerr << "p:              ";	out( p_ );
-		constexpr auto p_inv = p_.inverse_series();
-		out( "p_inv:          ", p_inv );
-		out( "multiplication: ", p_ * p_inv );
-		out( "quotient:       ", p_.divide( p_inv ).quotient );
-		out( "remainder:      ", p_.divide( p_inv ).remainder );
+	DOCTEST_TEST_CASE( "polynomial gcd" ) {
+		// const auto p0 = prat*polynomial( Rational( 1 ), Rational( 10 ), Rational( 5 ) );
+		// const auto p1 = prat*polynomial( Rational( 4 ), Rational(  8 ) );
+		// std::cerr << "##########################################################\n";
+		// DOCTEST_FAST_CHECK_EQ( gcd( p0, prat ), prat );
+		// std::cerr << "##########################################################\n";
+		// std::cerr << p0 << " (p0)\n";
+		// std::cerr << p1 << " (p1)\n";
+		// const auto g  = gcd( p0, p1 );
+		// std::cerr << p0 / prat  << " (p0/p)\n";
+		// std::cerr << p1 / prat  << " (p1/p)\n";
+		// std::cerr << p0 / g     << " (p0/g)\n";
+		// std::cerr << p1 / g     << " (p1/g)\n";
+		// DOCTEST_FAST_CHECK_EQ( g, prat );
+		// std::cerr << "##########################################################\n";
 	}
 	DOCTEST_TEST_CASE( "polynomial derivation" ) {
 		constexpr auto pp0	  = Polynomial< horner_fma, double, 0 >();
@@ -348,7 +380,7 @@ namespace pax::test {
 		static_assert( polynull<>.integrate() == polynull<> );
 		static_assert( polynull<>.integrate().extent == 0 );
 	}
-}	// namespace pax
+}	// namespace pax::test
 
 namespace pax::poly::test {
 	template< double a, unsigned k, unsigned N >	constexpr double mula = ( a + k )*mula< a, k+1, N >;

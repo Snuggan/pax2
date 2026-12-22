@@ -13,6 +13,7 @@
 //	Contact: peder ( at ) axensten.se
 
 #pragma once
+#include "rational.hpp"
 #include <span>
 #include <array>
 #include <vector>
@@ -20,12 +21,25 @@
 #include <cmath>		// std::fma
 #include <numeric>		// std::gcd
 #include <format>
+#include <iostream>
 
 
 namespace pax {
 	namespace poly {
+		template< typename A >
+		concept algebraic_ = requires( std::decay_t< A > a, const A c, const A d, const int i ) {
+			a =  d;
+			c == d;		c != d;		c <  d;		c <= d;		c >= d;		c >  d;
+			++a;		--a;		a++;		a--;
+			c +  d;		c -	 d;		c *  d;		c /  d;		+c;			-c;
+			a += d;		a -= d;		a *= d;		a /= d;		a += i;		a -= i;		a *= i;		a /= i;
+			i +  d;		i -	 d;		i *  d;		i /  d;		c +  i;		c -	 i;		c *  i;		c /  i;
+		};
+
 		template< typename ... F >	concept floating	= ( std::floating_point < std::decay_t< F > > && ... );
 		template< typename ... A >	concept arithmetic	= ( std::is_arithmetic_v< std::decay_t< A > > && ... );
+		template< typename A >		concept algebraic   = floating< A > || algebraic_< A >;
+
 		
 		template< typename A >	struct what_all_coeffs;
 		template< typename A >	struct what_even_coeffs;
@@ -69,6 +83,10 @@ namespace pax {
 			else			{	return std::fma( m0_,  m1_,  a_ );	}
 #		endif
 	}
+	template< poly::algebraic F >
+	[[nodiscard]] inline constexpr F fma( const F m0_, const F m1_, const F a_ ) noexcept {
+		return m0_ * m1_ + a_;
+	}
 
 	/// Horner's iterative method using std::fma. Specify if even or odd coeffs only – or both.
 	template< bool even_coeffs, bool odd_coeffs >	requires( even_coeffs || odd_coeffs )
@@ -76,14 +94,14 @@ namespace pax {
 		static  constexpr bool odd_coeffs_only	= !even_coeffs &&  odd_coeffs;
 		static  constexpr bool every_2nd_coeff	= ( even_coeffs + odd_coeffs == 1 );
 
-		template< std::size_t N, poly::floating F, std::size_t N0 >
+		template< std::size_t N, poly::algebraic F, std::size_t N0 >
 		static constexpr F quick( const std::span< F, N0 > p_, const auto x_ ) noexcept {
 			if constexpr( N <= 1+every_2nd_coeff+odd_coeffs_only )	return p_[ N0-1 ];
 			else return fma( x_, quick< N-1-every_2nd_coeff >( p_, x_ ), p_[ N0-N+odd_coeffs_only ] );
 		}
 
 	public:
-		template< poly::floating F, std::size_t N >
+		template< poly::algebraic F, std::size_t N >
 		[[nodiscard]] static constexpr F operator()(
 			const std::span< F, N >			p_,
 			const std::type_identity_t< F >	x_
@@ -119,10 +137,10 @@ namespace pax {
 
 
 	/// Implements a polynomial that uses Algo to calculate the polynomial for a given x.
-	template< typename Algo = horner_default, poly::floating F = double, std::size_t N = std::dynamic_extent >
+	template< typename Algo = horner_default, poly::algebraic F = double, std::size_t N = std::dynamic_extent >
 	class Polynomial : public std::conditional_t< N == std::dynamic_extent,	std::vector< std::decay_t< F > >, 
 																			std::array < std::decay_t< F >, N > > {
-		template< bool Addition, typename Algo_, poly::floating F_, std::size_t N_ >
+		template< bool Addition, typename Algo_, poly::algebraic F_, std::size_t N_ >
 		[[nodiscard]] constexpr auto do_add_sub( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
 			// If Algo and Algo_ are the same, use it.
 			using A = std::conditional_t<std::is_same_v<Algo, Algo_>, Algo, typename poly::what_all_coeffs<Algo>::type >;
@@ -139,7 +157,7 @@ namespace pax {
 		template< bool, bool >		struct meta;
 		template< typename Algo_ >	using metaA = meta< poly::is_even_coeffs< Algo_ >, poly::is_odd_coeffs< Algo_ > >;
 
-		template< typename Algo_, poly::floating F_, std::size_t N_, std::size_t N0 >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_, std::size_t N0 >
 		class mul_div_type { 
 			template< typename Meta0, typename Meta1 >			struct mul_div	: poly::what_all_coeffs < Algo > {};
 			template< bool A >	struct mul_div< meta< A, !A >, meta<  A, !A > >	: poly::what_even_coeffs< Algo > {};
@@ -150,7 +168,7 @@ namespace pax {
 										( N != std::dynamic_extent && N_ != std::dynamic_extent ) ? N0 : std::dynamic_extent >;	
 		};
 
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_ >
 		class compose_type { 
 			template< typename Meta0, typename Meta1 >			struct compose	: poly::what_all_coeffs < Algo > {};
 			template< bool A >	struct compose< meta< true, false >, meta< A, !A > > : poly::what_even_coeffs< Algo > {};
@@ -163,7 +181,7 @@ namespace pax {
 								( N != std::dynamic_extent && N_ != std::dynamic_extent ) ? R : std::dynamic_extent >;	
 		};
 
-		template< typename Algo_, poly::floating F_, std::size_t N_quotient, std::size_t N_remainder >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_quotient, std::size_t N_remainder >
 		struct DivisionResult {
 			Polynomial< Algo_, F_, N_quotient >		quotient{};
 			Polynomial< Algo,  F_, N_remainder >	remainder{};
@@ -176,6 +194,16 @@ namespace pax {
 		static constexpr bool is_static		= extent != std::dynamic_extent;
 		using algorithm						= Algo;		///< Algorithm used to calculate a value at x.
 		static constexpr bool every_2nd_coeff = poly::is_every_2nd_coeff_v< algorithm >;
+
+		/// Return a copy of *this, but with coefficient type FF. 
+		template< poly::algebraic FF >
+		[[nodiscard]] constexpr auto cast()											const noexcept	{
+			Polynomial< Algo, FF, N >		res{};
+			if constexpr( !is_static )		res.resize( this->size() );
+			auto itr					  = res.begin();
+			for( const auto c : *this )		*( itr++ ) = FF( c );
+			return res;
+		}
 
 		/// The polynomial's degree. Polynomials with zero or one item have degrre 0. 
 		[[nodiscard]] constexpr std::size_t degree()										const noexcept	{
@@ -190,7 +218,7 @@ namespace pax {
 		}
 
 		/// Compose a new polynomial f( g_( x ) ), where f is *this.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_ >
 		[[nodiscard]] constexpr auto operator()( const Polynomial< Algo_, F_, N_ > & q_ )	const noexcept	{
 			typename compose_type< Algo_, F_, N_ >::type	res{};
 			const std::size_t R				  = degree()*q_.degree() + 1;
@@ -226,7 +254,7 @@ namespace pax {
 		) noexcept {	return p_ + x_;				}
 
 		/// Add a polynomial to this polynomial.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >						requires( N >= N_ )
+		template< typename Algo_, poly::algebraic F_, std::size_t N_ >						requires( N >= N_ )
 		constexpr auto & operator+=( const Polynomial< Algo_, F_, N_ > & p_ )				noexcept		{
 			if constexpr( !is_static )	this->resize( std::max( this->size(), p_.size() ) );
 			for( auto itr = this->begin(); const auto x : p_ )	*( itr++ ) += x;
@@ -234,7 +262,7 @@ namespace pax {
 		}
 
 		/// Add a polynomial to a [copy of this] polynomial.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_ >
 		[[nodiscard]] constexpr auto operator+( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
 			return do_add_sub< true >( p_ );
 		}
@@ -260,7 +288,7 @@ namespace pax {
 		}
 
 		/// Subtract a polynomial from this polynomial.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >						requires( N >= N_ )
+		template< typename Algo_, poly::algebraic F_, std::size_t N_ >						requires( N >= N_ )
 		constexpr auto & operator-=( const Polynomial< Algo_, F_, N_ > & p_ )				noexcept		{
 			if constexpr( !is_static )	this->resize( std::max( this->size(), p_.size() ) );
 			for( auto itr = this->begin(); const auto x : p_ )	*( itr++ ) -= x;
@@ -268,7 +296,7 @@ namespace pax {
 		}
 
 		/// Subtract a polynomial from a [copy of this] polynomial.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_ >
 		[[nodiscard]] constexpr auto operator-( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept	{
 			return do_add_sub< false >( p_ );
 		}
@@ -291,7 +319,7 @@ namespace pax {
 		) noexcept {	return p_ * x_;				}
 
 		/// Multiply a polynomial to a [copy of this] polynomial.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_ >
 		[[nodiscard]] constexpr auto operator*( const Polynomial< Algo_, F_, N_ > & p_ )	const noexcept 
 		->typename mul_div_type< Algo_, F_, N_, N + !N + N_ + !N_ - 1 >::type {
 			if( poly::is_every_2nd_coeff_v< Algo_ > && ( !poly::is_every_2nd_coeff_v< Algo > || ( p_.size() < this->size() ) ) )
@@ -326,7 +354,7 @@ namespace pax {
 
 		/// Divide a [copy of this] polynomial by another polynomial.
 		/// "A Generalization of Synthetic Division and A General Theorem of Division of Polynomials", by Lianghuo Fan.
-		template< typename Algo_, poly::floating F_, std::size_t N_divisor >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_divisor >
 			requires( ( ( N >= N_divisor ) || ( N_divisor == std::dynamic_extent ) ) && ( N_divisor > 0 ) )
 		[[nodiscard]] constexpr auto operator/( const Polynomial< Algo_, F_, N_divisor > & divisor ) const noexcept {
 			const std::size_t			d0		  = this->degree();
@@ -351,19 +379,19 @@ namespace pax {
 		}
 
 		/// The remainder of dividing this polynomial with another one.
-		template< typename Algo_, poly::floating F_, std::size_t N_divisor >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_divisor >
 			requires( ( ( N >= N_divisor ) || ( N_divisor == std::dynamic_extent ) ) && ( N_divisor > 0 ) )
 		[[nodiscard]] constexpr auto operator%( const Polynomial< Algo_, F_, N_divisor > & divisor ) const noexcept {
 			return divide( divisor ).remainder;
 		}
 
 		/// Calculates both quotidient and remainder of a division of a [copy of this] polynomial by another polynomial.
-		template< typename Algo_, poly::floating F_, std::size_t N_divisor >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_divisor >
 			requires( ( ( N >= N_divisor ) || ( N_divisor == std::dynamic_extent ) ) && ( N_divisor > 0 ) )
 		[[nodiscard]] constexpr auto divide( const Polynomial< Algo_, F_, N_divisor > & divisor ) const noexcept {
 			using q_type	= typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type;
 			DivisionResult< typename q_type::algorithm, typename q_type::value_type, q_type::extent, 
-				q_type::is_static ? N_divisor - 1 : std::dynamic_extent > res{ *this / divisor };
+				q_type::is_static ? N_divisor - 1 : std::dynamic_extent > 		res{ *this / divisor };
 			const std::size_t			d0		  = this->degree();
 			const std::size_t 			d1		  = divisor.degree();
 			const std::size_t 			d_		  = d0 - d1 + 1;
@@ -374,28 +402,6 @@ namespace pax {
 					if( ( i <= d ) && ( d - i <= d1 ) )
 						res.remainder[ d ]		  = fma< std::common_type_t< F, F_ > >( -res.quotient[ i ], 
 																	  divisor[ d - i ], res.remainder[ d ] );
-			}
-			return res;
-		}
-
-		/// Compute the polynomial's reversed-series inverse for N_ terms.
-		/// (*this) * this->inverse_series< infinity >() == 1.
-		template< std::size_t N_ = extent-1u >
-			requires( ( extent > 0 ) && poly::is_even_coeffs< algorithm > )
-		[[nodiscard]] constexpr auto inverse_series()										const			{
-			static constexpr auto N0			  = ( N_ == std::dynamic_extent - 1u ) ? std::dynamic_extent : N_;
-			Polynomial< Algo, value_type, N0 >		res{};
-			if constexpr( !res.is_static )			res.resize( degree() );	// Default parameter value is degree().
-			if( res.empty() )						return res;
-			if( this->empty() || !this->front() )	throw "this->front() must be nonzero";
-
-			res.front()							  = F{ 1 }/this->front();
-			const std::size_t stop				  = std::min( degree(), res.size() );
-			for( std::size_t k=1; k<stop; ++k ) {	// stop was N_
-				value_type sum{};
-				for( std::size_t i=1; i<=k; ++i )	// i<=k was i<=k && i< this->size()
-					sum							  = fma( this->operator[]( i ), res[ k - i ], sum );
-				res[ k ]						  = -sum/this->front();
 			}
 			return res;
 		}
@@ -443,23 +449,8 @@ namespace pax {
 			}
 		}
 
-		/// Greatest common divisor of two polynomials.
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
-		[[nodiscard]] friend constexpr auto gcd(
-			Polynomial							p0_,
-			Polynomial< Algo_, F_, N_ >			p1_
-		) noexcept {
-			// The implementation below does not compile in practice, but needs refinement.
-			while( p1_.degree() ) {				// While b is not zero...
-				const auto r  = p0_ % p1_;
-				p0_			  = p1_;
-				p1_			  = r;
-			}
-			return p0_ / p0_[ p0_.degree() ];	// make monic
-		}
-
 		/// Compare two polynomials for equality. 
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_ >
 		[[nodiscard]] constexpr bool operator==( const Polynomial< Algo_, F_, N_ > & o_ ) 	const noexcept	{
 			const std::size_t 		deg0{ this->degree() }, deg1{ o_.degree() };
 			return  ( deg0 || deg1 )
@@ -469,7 +460,7 @@ namespace pax {
 		}
 
 		/// Lexicographically compare two polynomials. The comparison starts with the highest degree items. 
-		template< typename Algo_, poly::floating F_, std::size_t N_ >
+		template< typename Algo_, poly::algebraic F_, std::size_t N_ >
 		[[nodiscard]] constexpr auto operator<=>( const Polynomial< Algo_, F_, N_ > & o_ ) 	const noexcept	{
 			const std::size_t 		deg0{ this->degree() }, deg1{ o_.degree() };
 			return  ( deg0 || deg1 )
@@ -480,11 +471,11 @@ namespace pax {
 	};	
 
 	/// An empty polynomial, same as all coefficients are zero.
-	template< poly::floating X = double >
+	template< poly::algebraic X = double >
 	constexpr auto polynull  = Polynomial< poly::what_even_coeffs< horner_default >::type, X, 0 >{};
 
 	/// Returns a Polynomial< Algo, ... > of statical size sizeof...( Args ) from a bunch of arithmetic values.
-	template< typename Algo = horner_default, poly::floating min_type = float, poly::arithmetic... Args >
+	template< typename Algo = horner_default, poly::algebraic min_type = float, poly::algebraic... Args >
 	[[nodiscard]] constexpr auto polynomial( Args && ...args_ ) 							noexcept		{
 		static constexpr std::size_t N = sizeof...( Args );
 		using F = std::decay_t< std::common_type_t< min_type, Args... > >;
@@ -493,7 +484,7 @@ namespace pax {
 	}
 
 	/// Returns a Polynomial< Algo, ... > of size sp_.size() with the contents of sp_.
-	template< typename Algo = horner_default, poly::floating F, std::size_t N >
+	template< typename Algo = horner_default, poly::algebraic F, std::size_t N >
 	[[nodiscard]] constexpr auto polynomial( const std::span< F, N > sp_ ) 					noexcept		{
 		auto res = Polynomial< Algo, std::decay_t< F >, N >{};
 		if constexpr( N == std::dynamic_extent )		res.resize( sp_.size() );
@@ -502,13 +493,13 @@ namespace pax {
 	}
 
 	/// Returns a Polynomial< Algo, ... > of statical size N with the contents of arr_.
-	template< typename Algo = horner_default, std::size_t N, poly::floating F >
+	template< typename Algo = horner_default, std::size_t N, poly::algebraic F >
 	[[nodiscard]] constexpr auto polynomial( F( & arr_ )[ N ] ) 							noexcept		{
 		return polynomial< Algo >( std::span< const F, N >{ arr_, N } );
 	}
 
 	/// Returns a Polynomial< Algo, F, N + 1 > with the given roots.
-	template< typename Algo = horner_default, std::size_t N, poly::floating F >
+	template< typename Algo = horner_default, std::size_t N, poly::algebraic F >
 	[[nodiscard]] constexpr auto roots2polynomial( const std::span< F, N > roots_ ) 		noexcept		{
 		Polynomial< Algo, F, N + 1 >	res{};
 		res.front()					= 1.0;
@@ -520,15 +511,36 @@ namespace pax {
 		return res;
 	}
 
+	/// Greatest common divisor of two polynomials.
+	/// It kina works, but not. Rounding errors make it unusable.
+	template< poly::algebraic F, typename Algo0, std::size_t N0, typename Algo1, std::size_t N1 >
+	[[nodiscard]] constexpr Polynomial< Algo0, F > gcd(
+		const Polynomial< Algo0, F, N0 >  & p0_,
+		const Polynomial< Algo1, F, N1 >  & p1_
+	) noexcept {
+		if( p0_.degree() < p1_.degree() )	return gcd( p1_, p0_ );
+		Polynomial< horner_default, F >		p0{}, p1{};	
+		p0.assign( p0_.begin(), p0_.begin() + p0_.degree() + !p0_.empty() );
+		p1.assign( p1_.begin(), p1_.begin() + p1_.degree() + !p1_.empty() );
+
+		while( p1.degree() ) {				// While b is not zero...
+			auto r		  = p0 % p1;
+			std::cerr << r << " (r)\n";
+			p0			  = std::move( p1 );
+			p1			  = std::move( r );
+		}
+		return p0;
+	}
+
 	/// Stream poly_(x) to out_.
-	template< typename Out, typename Algo, poly::floating F, std::size_t N >
+	template< typename Out, typename Algo, poly::algebraic F, std::size_t N >
 	Out & operator<<(
 		Out									& out_, 
 		const Polynomial< Algo, F, N >		& poly_ 
 	) {	return out_ << std::format( "{}", poly_ );							}
 
 	/// Stream sp_ to out_ as if it was a polynomial of x.
-	template< typename Out, poly::floating F, std::size_t N >
+	template< typename Out, poly::algebraic F, std::size_t N >
 	Out & stream_as_polynomial(
 		Out									& out_, 
 		const std::span< F, N >					sp_ 
@@ -536,41 +548,42 @@ namespace pax {
 
 	namespace poly {
 
-		template< std::size_t N, floating X >	constexpr auto shapiro( const int alternative_ );
-		template< std::size_t N, floating X >	constexpr auto Touchard();
+		template< std::size_t N, algebraic X >	constexpr auto shapiro( const int alternative_ );
+		template< std::size_t N, algebraic X >	constexpr auto Touchard();
 
-		/// A quick and dirty fractional algebraic type.
-		struct Fraction {
-			using LL  = long long;
-			LL			num, den;
-
-			constexpr Fraction( const LL n = 0 ) : num{ n }, den{ 1 } {}
-			constexpr Fraction( const LL n, const LL d ) {
-				auto			g = std::gcd( n, d );
-				g				= ( d >= 0 ) ? g : -g;
-				num				= n / g;
-				den				= d / g;
-			}
-
-			template< floating F >
-			explicit constexpr operator F()				const noexcept	{	return F( num )/den;							}
-			constexpr Fraction operator+()				const noexcept	{	return	*this;									}
-			constexpr Fraction operator-()				const noexcept	{	return	{ -num, den };							}
-
-			constexpr Fraction operator+( Fraction b )	const noexcept	{	return	{ num*b.den + b.num*den, den*b.den };	}
-			constexpr Fraction operator-( Fraction b )	const noexcept	{	return	{ num*b.den - b.num*den, den*b.den };	}
-			constexpr Fraction operator*( Fraction b )	const noexcept	{	return	{ num*b.num, den*b.den };				}
-			constexpr Fraction operator/( Fraction b )	const noexcept	{	return	{ num*b.den, den*b.num };				}
-
-			constexpr friend Fraction operator+( LL a, Fraction b )	noexcept	{	return	{ a*b.den + b.num, b.den };		}
-			constexpr friend Fraction operator-( LL a, Fraction b )	noexcept	{	return	{ a*b.den - b.num, b.den };		}
-			constexpr friend Fraction operator*( LL a, Fraction b )	noexcept	{	return	{ a*b.num, b.den };				}
-			constexpr friend Fraction operator/( LL a, Fraction b )	noexcept	{	return	{ a*b.den, b.num };				}
-		};
+		// /// A quick and dirty fractional algebraic type.
+		// struct Fraction {
+		// 	using LL  = long long;
+		// 	LL			num, den;
+		//
+		// 	constexpr Fraction( const LL n = 0 ) : num{ n }, den{ 1 } {}
+		// 	constexpr Fraction( const LL n, const LL d ) {
+		// 		auto			g = std::gcd( n, d );
+		// 		g				= ( d >= 0 ) ? g : -g;
+		// 		num				= n / g;
+		// 		den				= d / g;
+		// 	}
+		//
+		// 	template< algebraic F >
+		// 	explicit constexpr operator F()				const noexcept	{	return F( num )/den;							}
+		// 	constexpr Fraction operator+()				const noexcept	{	return	*this;									}
+		// 	constexpr Fraction operator-()				const noexcept	{	return	{ -num, den };							}
+		//
+		// 	constexpr Fraction operator+( Fraction b )	const noexcept	{	return	{ num*b.den + b.num*den, den*b.den };	}
+		// 	constexpr Fraction operator-( Fraction b )	const noexcept	{	return	{ num*b.den - b.num*den, den*b.den };	}
+		// 	constexpr Fraction operator*( Fraction b )	const noexcept	{	return	{ num*b.num, den*b.den };				}
+		// 	constexpr Fraction operator/( Fraction b )	const noexcept	{	return	{ num*b.den, den*b.num };				}
+		//
+		// 	constexpr friend Fraction operator+( LL a, Fraction b )	noexcept	{	return	{ a*b.den + b.num, b.den };		}
+		// 	constexpr friend Fraction operator-( LL a, Fraction b )	noexcept	{	return	{ a*b.den - b.num, b.den };		}
+		// 	constexpr friend Fraction operator*( LL a, Fraction b )	noexcept	{	return	{ a*b.num, b.den };				}
+		// 	constexpr friend Fraction operator/( LL a, Fraction b )	noexcept	{	return	{ a*b.den, b.num };				}
+		// };
+		using Fraction = Rational;
 
 		using pax::polynomial;
 
-		template< typename Algo = horner_default, floating F = double, std::size_t N >
+		template< typename Algo = horner_default, algebraic F = double, std::size_t N >
 		constexpr auto polynomial( const std::array< Fraction, N > & arr_ ) noexcept {
 			Polynomial< horner_default, F, N >		res;
 			for( std::size_t i{}; i<N; ++i )		res[ i ] = F( arr_[ i ] );
@@ -580,18 +593,18 @@ namespace pax {
 
 
 		/// A polynomial with all coefficients equal to c_.
-		template< std::size_t N, floating F = double >
+		template< std::size_t N, algebraic F = double >
 		struct All_one : Polynomial< horner_default, std::decay_t< F >, N > {
 			constexpr All_one( const F c_ = 1 ) : 
 				Polynomial< horner_default, std::decay_t< F >, N >{}	{	this->fill( c_ );	}
 		};
 
 		/// A polynomial with all coefficients equal to 1.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto all_one		= All_one< N, X >( 1 );
 
 		/// c_*x^N, a polynomial with all coefficients equal to zero, except c_*x^N.
-		template< std::size_t N, floating X >
+		template< std::size_t N, algebraic X >
 		constexpr auto High_one( const X c_ ) {
 			using even_or_odd = std::conditional_t< N & 1u,	what_odd_coeffs < horner_default >::type, 
 															what_even_coeffs< horner_default >::type >;
@@ -601,11 +614,11 @@ namespace pax {
 		};
 
 		/// x^N, a polynomial with all coefficients equal to zero, except x^N.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto high_one		= High_one< N, X >( 1 );
 
 		/// Abel polynomials: https://en.wikipedia.org/wiki/Abel_polynomials
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto abel( std::size_t a ) {
 			if constexpr( N == 0 )						return high_one< 0, X >;
 			else {
@@ -625,46 +638,46 @@ namespace pax {
 		constexpr auto Bernoulli() noexcept {
 			if constexpr( N == 0 )						return std::array< Fraction, 1 >{{ 1 }};
 			else {
-				using									LL  = Fraction::LL;
+				using									LL  = Fraction::value_type;
 				constexpr auto 							p0 = Bernoulli< N-1, X >();
 				std::array< Fraction, N+1 >				p{};
 				for( LL k = 1; k <= int( N ); ++k )		p[ 0 ] = p[ 0 ] - ( p[ k ] = ( p0[ k-1 ]*N )/k )/( k+1 );
 				return p;
 			}
 		}
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto bernoulli	= polynomial< horner_default, X >( Bernoulli< N, X >() );
 
 		/// Bessel polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto bessel		= ( ( (N<<1) - 1 )*bessel< N-1, X > ).template shift< 1 >() + bessel< N-2, X >;
-		template< floating X >	constexpr auto bessel< 0, X > = all_one< 1, X >;
-		template< floating X >	constexpr auto bessel< 1, X > = all_one< 2, X >;
+		template< algebraic X >	constexpr auto bessel< 0, X > = all_one< 1, X >;
+		template< algebraic X >	constexpr auto bessel< 1, X > = all_one< 2, X >;
 
 		/// Bessel reversed polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto bessel_reversed = ( (N<<1) - 1 )*bessel_reversed< N-1, X > 
 																	+ bessel_reversed< N-2, X >.template shift< 2 >();
-		template< floating X >	constexpr auto bessel_reversed< 0, X > = all_one< 1, X >;
-		template< floating X >	constexpr auto bessel_reversed< 1, X > = all_one< 2, X >;
+		template< algebraic X >	constexpr auto bessel_reversed< 0, X > = all_one< 1, X >;
+		template< algebraic X >	constexpr auto bessel_reversed< 1, X > = all_one< 2, X >;
 
 		/// Chebyshev polynomials of the first kind: https://en.wikipedia.org/wiki/Chebyshev_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto chebyshev1	= 2*chebyshev1< N-1, X >.template shift< 1 >() - chebyshev1< N-2, X >;
-		template< floating X >	constexpr auto chebyshev1< 0, X > = high_one< 0, X >;
-		template< floating X >	constexpr auto chebyshev1< 1, X > = high_one< 1, X >;
+		template< algebraic X >	constexpr auto chebyshev1< 0, X > = high_one< 0, X >;
+		template< algebraic X >	constexpr auto chebyshev1< 1, X > = high_one< 1, X >;
 
 		/// Chebyshev polynomials of the second kind: https://en.wikipedia.org/wiki/Chebyshev_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto chebyshev2	= 2*chebyshev2< N-1, X >.template shift< 1 >() - chebyshev2< N-2, X >;
-		template< floating X >	constexpr auto chebyshev2< 0, X > = high_one< 0, X >;
-		template< floating X >	constexpr auto chebyshev2< 1, X > = High_one< 1, X >( 2 );
+		template< algebraic X >	constexpr auto chebyshev2< 0, X > = high_one< 0, X >;
+		template< algebraic X >	constexpr auto chebyshev2< 1, X > = High_one< 1, X >( 2 );
 
 		/// Dickson polynomials of the first kind: https://en.wikipedia.org/wiki/Dickson_polynomial
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto dickson1( const X a ) noexcept {
 			if	constexpr( N == 0 )	return polynull< X >;
 			else if constexpr( N == 1 )	return high_one< 1, X >;
@@ -674,7 +687,7 @@ namespace pax {
 
 		/// Dickson polynomials of the seconnd kind: https://en.wikipedia.org/wiki/Dickson_polynomial
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto dickson2( const X a ) noexcept {
 			if	constexpr( N == 0 )	return high_one< 0, X >;
 			else if constexpr( N == 1 )	return high_one< 1, X >;
@@ -692,33 +705,33 @@ namespace pax {
 			for( std::size_t i=N; i>0; i-- )		res[ i ] = X( bern[ i ] )*( pre - ( twos *= 2 ) );
 			return res;
 		}
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto euler		= Euler< N, X >();
 
 		/// Fibonacci polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto fibonacci	= fibonacci< N-1, X >.template shift< 1 >() + fibonacci< N-2, X >;
-		template< floating X >	constexpr auto fibonacci< 0, X > = polynull< X >;
-		template< floating X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
-		template< floating X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
+		template< algebraic X >	constexpr auto fibonacci< 0, X > = polynull< X >;
+		template< algebraic X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
+		template< algebraic X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
 
 		/// Probabilist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto hermite1		=   hermite1< N-1, X >.template shift< 1 >() - (N-1)*hermite1< N-2, X >;
-		template< floating X >	constexpr auto hermite1< 0, X > = high_one< 0, X >;
-		template< floating X >	constexpr auto hermite1< 1, X > = high_one< 1, X >;
+		template< algebraic X >	constexpr auto hermite1< 0, X > = high_one< 0, X >;
+		template< algebraic X >	constexpr auto hermite1< 1, X > = high_one< 1, X >;
 
 		/// Physicist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto hermite2		= 2*hermite2< N-1, X >.template shift< 1 >() - 2*(N-1)*hermite2< N-2, X >;
-		template< floating X >	constexpr auto hermite2< 0, X > = high_one< 0, X >;
-		template< floating X >	constexpr auto hermite2< 1, X > = High_one< 1, X >( 2 );
+		template< algebraic X >	constexpr auto hermite2< 0, X > = high_one< 0, X >;
+		template< algebraic X >	constexpr auto hermite2< 1, X > = High_one< 1, X >( 2 );
 
 		/// Jacobi polynomials: https://en.wikipedia.org/wiki/Jacobi_polynomials
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto jacobi( const X alpha, const X beta ) noexcept {
 			if	constexpr( N == 0 )	return high_one< 0, X >;
 			else if constexpr( N == 1 )	return polynomial< horner_default, X >( (alpha-beta)*0.5, 1 + (alpha+beta)*0.5 );
@@ -730,7 +743,7 @@ namespace pax {
 		}
 
 		/// Generalized Laguerre polynomials: https://en.wikipedia.org/wiki/Laguerre_polynomials
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto laguerre_generalized( const X a ) noexcept {
 			if	constexpr( N == 0 )	return high_one< 0, X >;
 			else if constexpr( N == 1 )	return polynomial< horner_default, X >( 1 + a, -1 );
@@ -741,32 +754,32 @@ namespace pax {
 		}
 
 		/// Laguerre polynomials: https://en.wikipedia.org/wiki/Laguerre_polynomials
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto laguerre		= laguerre_generalized< N, X >( X{} );
 
 		/// Legendre polynomials: https://en.wikipedia.org/wiki/Legendre_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto legendre		= ( ( 2*N-1 )*legendre< N-1, X >.template shift< 1 >() - ( N-1 )*legendre< N-2, X > )/N;
-		template< floating X >	constexpr auto legendre< 0, X > = high_one< 0, X >;
-		template< floating X >	constexpr auto legendre< 1, X > = high_one< 1, X >;
+		template< algebraic X >	constexpr auto legendre< 0, X > = high_one< 0, X >;
+		template< algebraic X >	constexpr auto legendre< 1, X > = high_one< 1, X >;
 
 		/// Lucas polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto lucas		= lucas< N-1, X >.template shift< 1 >() + lucas< N-2, X >;
-		template< floating X >	constexpr auto lucas< 0, X > = High_one< 0, X >( 2 );
-		template< floating X >	constexpr auto lucas< 1, X > = high_one< 1, X >;
+		template< algebraic X >	constexpr auto lucas< 0, X > = High_one< 0, X >( 2 );
+		template< algebraic X >	constexpr auto lucas< 1, X > = high_one< 1, X >;
 
 		/// Shapiro polynomials of the first kind: https://en.wikipedia.org/wiki/Shapiro_polynomials
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto shapiro1		= shapiro< N, X >(  1 );
 
 		/// Shapiro polynomials of the second kind: https://en.wikipedia.org/wiki/Shapiro_polynomials
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto shapiro2		= shapiro< N, X >( -1 );
 
-		template< std::size_t N, floating X >
+		template< std::size_t N, algebraic X >
 		constexpr auto shapiro( const int alternative_ ) {
 			constexpr std::size_t 		Sz = std::size_t( 1u ) << N;
 			if	constexpr( N == 0 )	return polynull< X >;
@@ -788,10 +801,10 @@ namespace pax {
 		};
 
 		/// Touchard polynomials: https://en.wikipedia.org/wiki/Touchard_polynomials
-		template< std::size_t N, floating X = double >
+		template< std::size_t N, algebraic X = double >
 		constexpr auto touchard		= Touchard< N, X >();
 
-		template< std::size_t N, floating X >
+		template< std::size_t N, algebraic X >
 		constexpr auto Touchard() {
 			if	constexpr( N == 0 )		return polynull< X >;
 			else if constexpr( N == 1 )		return high_one< 1, X >;
@@ -817,8 +830,8 @@ namespace std {
 	template<>
 	struct formatter< pax::poly::Fraction > : formatter< string > {
 		constexpr auto format( const pax::poly::Fraction fr_, format_context & ctx ) const {
-			string					res = ( fr_.den == 1 )	? std::format( "{}", fr_.num )
-															: std::format( "({}/{})", fr_.num, fr_.den );
+			string					res = ( fr_.denom() == 1 )	? std::format( "{}", fr_.num() )
+																: std::format( "({}/{})", fr_.num(), fr_.denom() );
 			return formatter< string >::format( res, ctx );
 		}
 	};
@@ -829,7 +842,7 @@ namespace std {
 		const pax::poly::Fraction				fr_
 	) {	return out_ << std::format( "{}", fr_ );							}
 
-	template< typename Algo, pax::poly::floating F, std::size_t N >
+	template< typename Algo, pax::poly::algebraic F, std::size_t N >
 	struct formatter< pax::Polynomial< Algo, F, N > > : formatter< string > {
 		constexpr auto format( const pax::Polynomial< Algo, F, N > & sp_, format_context & ctx ) const {
 			string					res{};
