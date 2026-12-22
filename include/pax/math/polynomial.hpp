@@ -551,47 +551,6 @@ namespace pax {
 		template< std::size_t N, algebraic X >	constexpr auto shapiro( const int alternative_ );
 		template< std::size_t N, algebraic X >	constexpr auto Touchard();
 
-		// /// A quick and dirty fractional algebraic type.
-		// struct Fraction {
-		// 	using LL  = long long;
-		// 	LL			num, den;
-		//
-		// 	constexpr Fraction( const LL n = 0 ) : num{ n }, den{ 1 } {}
-		// 	constexpr Fraction( const LL n, const LL d ) {
-		// 		auto			g = std::gcd( n, d );
-		// 		g				= ( d >= 0 ) ? g : -g;
-		// 		num				= n / g;
-		// 		den				= d / g;
-		// 	}
-		//
-		// 	template< algebraic F >
-		// 	explicit constexpr operator F()				const noexcept	{	return F( num )/den;							}
-		// 	constexpr Fraction operator+()				const noexcept	{	return	*this;									}
-		// 	constexpr Fraction operator-()				const noexcept	{	return	{ -num, den };							}
-		//
-		// 	constexpr Fraction operator+( Fraction b )	const noexcept	{	return	{ num*b.den + b.num*den, den*b.den };	}
-		// 	constexpr Fraction operator-( Fraction b )	const noexcept	{	return	{ num*b.den - b.num*den, den*b.den };	}
-		// 	constexpr Fraction operator*( Fraction b )	const noexcept	{	return	{ num*b.num, den*b.den };				}
-		// 	constexpr Fraction operator/( Fraction b )	const noexcept	{	return	{ num*b.den, den*b.num };				}
-		//
-		// 	constexpr friend Fraction operator+( LL a, Fraction b )	noexcept	{	return	{ a*b.den + b.num, b.den };		}
-		// 	constexpr friend Fraction operator-( LL a, Fraction b )	noexcept	{	return	{ a*b.den - b.num, b.den };		}
-		// 	constexpr friend Fraction operator*( LL a, Fraction b )	noexcept	{	return	{ a*b.num, b.den };				}
-		// 	constexpr friend Fraction operator/( LL a, Fraction b )	noexcept	{	return	{ a*b.den, b.num };				}
-		// };
-		using Fraction = Rational;
-
-		using pax::polynomial;
-
-		template< typename Algo = horner_default, algebraic F = double, std::size_t N >
-		constexpr auto polynomial( const std::array< Fraction, N > & arr_ ) noexcept {
-			Polynomial< horner_default, F, N >		res;
-			for( std::size_t i{}; i<N; ++i )		res[ i ] = F( arr_[ i ] );
-			return res;
-		}
-
-
-
 		/// A polynomial with all coefficients equal to c_.
 		template< std::size_t N, algebraic F = double >
 		struct All_one : Polynomial< horner_default, std::decay_t< F >, N > {
@@ -635,18 +594,19 @@ namespace pax {
 
 		/// Bernoulli polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
 		template< std::size_t N, typename X >
-		constexpr auto Bernoulli() noexcept {
-			if constexpr( N == 0 )						return std::array< Fraction, 1 >{{ 1 }};
+		constexpr auto bernoulli_rat() noexcept {
+			using Prat = Polynomial< horner_default, Rational, N+1 >;
+			if constexpr( N == 0 )						return Prat{{ 1 }};
 			else {
-				using									LL  = Fraction::value_type;
-				constexpr auto 							p0 = Bernoulli< N-1, X >();
-				std::array< Fraction, N+1 >				p{};
-				for( LL k = 1; k <= int( N ); ++k )		p[ 0 ] = p[ 0 ] - ( p[ k ] = ( p0[ k-1 ]*N )/k )/( k+1 );
+				constexpr auto 							p0 = bernoulli_rat< N-1, X >();
+				Prat									p{};
+				for( Rational::value_type k = 1; k <= int( N ); ++k )
+					p[ 0 ] = p[ 0 ] - ( p[ k ] = ( p0[ k-1 ]*N )/k )/( k+1 );
 				return p;
 			}
 		}
 		template< std::size_t N, algebraic X = double >
-		constexpr auto bernoulli	= polynomial< horner_default, X >( Bernoulli< N, X >() );
+		constexpr auto bernoulli	= bernoulli_rat< N, X >().template cast< X >();
 
 		/// Bessel polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
 		template< std::size_t N, algebraic X = double >
@@ -697,7 +657,7 @@ namespace pax {
 		/// Euler polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
 		template< std::size_t N, typename X = double >
 		constexpr auto Euler() {
-			static constexpr auto		bern = Bernoulli< N+1, X >();
+			static constexpr auto		bern = bernoulli_rat< N+1, X >();
 			static constexpr X			pre  = X( 2 )/( N+1 );
 			Polynomial< horner_default, X, N+1 >	res{};
 			static_assert( N < 64, "Not yet implemented for N >= 64." );
@@ -827,21 +787,6 @@ namespace pax {
 }	}	// namespace pax::poly
 
 namespace std {
-	template<>
-	struct formatter< pax::poly::Fraction > : formatter< string > {
-		constexpr auto format( const pax::poly::Fraction fr_, format_context & ctx ) const {
-			string					res = ( fr_.denom() == 1 )	? std::format( "{}", fr_.num() )
-																: std::format( "({}/{})", fr_.num(), fr_.denom() );
-			return formatter< string >::format( res, ctx );
-		}
-	};
-
-	template< typename Out >
-	Out & operator<<(
-		Out									  & out_, 
-		const pax::poly::Fraction				fr_
-	) {	return out_ << std::format( "{}", fr_ );							}
-
 	template< typename Algo, pax::poly::algebraic F, std::size_t N >
 	struct formatter< pax::Polynomial< Algo, F, N > > : formatter< string > {
 		constexpr auto format( const pax::Polynomial< Algo, F, N > & sp_, format_context & ctx ) const {
