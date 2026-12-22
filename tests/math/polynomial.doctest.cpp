@@ -532,17 +532,6 @@ namespace pax::poly::test {
 		static_assert(  jacobi< 2 >( a, b ) == polynomial( (a+1)*(a+2)*0.5 - c1 + c2,  c1 - c2*2,  c2 ) );
 		static_assert(  jacobi< 2 >( a, b )( 1 ) == (a+1)*(a+2)*0.5 - c1 + c2 + c1 - c2*2 + c2 );
 	}
-	DOCTEST_TEST_CASE( "polynomial jacobi_two" ) {
-		constexpr double a  =  2.5;
-		constexpr double b  = -0.25;
-		constexpr double c1 = (a+2)*(a+b+3)*0.5;
-		constexpr double c2 = (a+b+3)*(a+b+4)/8;
-		static_assert( !jacobi< 2 >( a, b ).every_2nd_coeff );
-		static_assert(  jacobi< 2 >( a, b ) == polynomial( (a+1)*(a+2)*0.5 - c1 + c2,  c1 - c2*2,  c2 ) );
-		static_assert(  jacobi< 2 >( a, b )( 1 ) == (a+1)*(a+2)*0.5 - c1 + c2 + c1 - c2*2 + c2 );
-
-		static_assert( jacobi< 5 >( 0.0, 0.0 ) == legendre< 5 > );
-	}
 	DOCTEST_TEST_CASE( "polynomial laguerre" ) {
 		static_assert( !laguerre< 5 >.every_2nd_coeff );
 		static_assert(  laguerre< 5 > == laguerre_generalized< 5 >( 0.0 ) );
