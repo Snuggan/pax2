@@ -115,9 +115,6 @@ namespace pax {
 		static_assert( root(  2.0,  1 ) ==  2.0, "" );
 		static_assert( root(  2.0, -1 ) ==  0.5, "" );
 
-		DOCTEST_FAST_CHECK_EQ( power( root( -2.0, 1.0 ), 1.0 ),	doctest::Approx( -2 ) );
-		DOCTEST_FAST_CHECK_EQ( power( root( -2.0, 3.0 ), 3.0 ),	doctest::Approx( -2 ) );
-		DOCTEST_FAST_CHECK_EQ( power( root( -2.0, 5.0 ), 5.0 ),	doctest::Approx( -2 ) );
 		DOCTEST_FAST_CHECK_EQ( power( root(  2.0, 3.5 ), 3.5 ),	doctest::Approx(  2 ) );
 	
 		DOCTEST_FAST_CHECK_EQ( power( root(  2.0, -1 ),  -1 ),	doctest::Approx( 2 ) );

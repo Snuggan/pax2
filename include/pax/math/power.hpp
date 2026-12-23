@@ -1,18 +1,17 @@
-//	Copyright (c) 2014-2016, Peder Axensten, all rights reserved.
+//	Copyright (c) 2014-2026, Peder Axensten, all rights reserved.
 //	Contact: peder ( at ) axensten.se
-
 
 #pragma once
 
 #include <cmath>
-#include <type_traits>
+#include <concepts>			// std::floating_point
 
 
 namespace pax { 
 
 	// Implements the power of N by clever repeated multiplication.
 	template< typename T >
-	constexpr T power_detail( T v_, int p_ )			noexcept	{
+	constexpr T power( T v_, int p_ )				noexcept	{
 		if( p_ < 0 )	{	v_ = T{1}/v_;		p_ = -p_;		}
 		T					v  = ( p_ & 1 ) ? v_ : T{1};
 		while( p_ > 1 ) {
@@ -22,14 +21,30 @@ namespace pax {
 		return v;
 	}
 
+	template< typename T, int p_ >
+	struct power_detail			{	static constexpr T p( T v_ )	noexcept	{
+		return ( p_ > 0 ) ? power( v_, p_ ) : T{1}/power_detail< T, -p_ >::p( v_ );
+	} };
+
+	template< typename T >
+	struct power_detail< T, 0 >	{	static constexpr T p( T )		noexcept	{	return T{1};				}	};
+
+	template< typename T >
+	struct power_detail< T, 1 >	{	static constexpr T p( T v_ )	noexcept	{	return v_;					}	};
+
+	template< typename T >
+	struct power_detail< T, 2 >	{	static constexpr T p( T v_ )	noexcept	{	return v_*v_;				}	};
+
+	template< typename T >
+	struct power_detail< T, 3 >	{	static constexpr T p( T v_ )	noexcept	{	return v_*v_*v_;			}	};
+
+	template< typename T, int p_ >
+	constexpr T power( T v_ )						noexcept	{	return power_detail< T, p_ >::p( v_ );			}
+
 	/// Calculates the power of N by clever repeated multiplication.
 	/** - If T is complex and n_ is a non-integer value, you need to include <complex> before including this file.	**/
-	template< typename T, typename P > 
-	constexpr auto power( const T & v_, P n_ )		noexcept	{
-		if constexpr( std::is_integral_v< P > )	return power_detail( v_, n_ );
-		else return ( n_ == int( n_ ) )				 ? power_detail( v_, int( n_ ) )
-													 : std::pow( v_, n_ );
-	}
+	template< typename T, std::floating_point P > 
+	constexpr auto power( const T & v_, P n_ )		noexcept	{	return std::pow( v_, n_ );						}
 
 	/// Calculates the square: v_ * v_.
 	template< typename T > 
@@ -42,55 +57,27 @@ namespace pax {
 	/// Calculates the absolute value of the power of N by clever repeated multiplication.
 	template< typename T, typename P > 
 	constexpr auto abs_power( const T & v_, P n_ )	noexcept	{	return power( ( ( v_ < 0 ) ? -v_ : v_ ), n_ );	}
-	
-	
 
 
 
+	/// Returns the [integral] p_ root of v_.
 	template< typename T > 
-	constexpr auto cbrt( const T & v_ )						noexcept	{	return std::cbrt( v_ );					}
-
-	// What We handle both real and complex numbers...
-	template< typename T > 
-	struct root_detail_t {
-		using type = std::remove_cv_t< T >;
-		static constexpr bool is_negative( const T & t_ )	noexcept	{	return t_ < T{};						}
-	};
-
-	template< typename T > 
-	constexpr T root_detail( const T & v_, int n_ )		noexcept	{
-		constexpr typename root_detail_t< T >::type			one = 1;
-		using std::pow;
-		switch( n_ ) {
+	constexpr T root( const T & v_, int p_ )				noexcept	{
+		switch( p_ ) {
 			case  0: 	return std::numeric_limits< T >::quiet_NaN();		// Undefined, actually...
 			case  1: 	return v_;
 			case  2: 	return std::sqrt( v_ );
-			case  3: 	return pax::cbrt( v_ );
-			default: 	return ( n_ < 0 )
-								? root_detail( T( 1 )/v_, -n_ )
-								: ( root_detail_t< T >::is_negative( v_ ) && ( n_ & 1 ) )	
-									? -pow( -v_, one/n_ )
-									:  pow(  v_, one/n_ );
+			case  3: 	return std::cbrt( v_ );
+			default: 	return ( p_ < 0 )	? root( T( 1 )/v_, -p_ )
+											: ( ( v_ < T{} ) && ( p_ & 1 ) )	
+												? -std::pow( -v_, 1.0/p_ )
+												:  std::pow(  v_, 1.0/p_ );
 		}
 	}
 
-
-	/// Calculates the n_:th root of v_.
-	/** \returns
-		- n_ <  0: 1/std::cbrt( v_ ).
-		- n_ == 0: NaN.
-		- n_ == 1: v_.
-		- n_ == 2: std::sqrt( v_ ).
-		- n_ == 3: std::cbrt( v_ ).
-		- n_ >  3 and v_ >= 0: std::pow( v_, 1/n_ ).
-		- n_ >  3 and v_ <  0 and odd n_: -std::pow( -v_, 1/n_ ).
-	**/
-	template< typename T, typename P > 
-	constexpr auto root( const T & v_, P n_ )	noexcept	{
-		if constexpr( std::is_integral_v< P > )	return root_detail( v_, n_ );
-		else return ( n_ == int( n_ ) ) 			 ? root_detail( v_, int( n_ ) )
-													 : std::pow( v_, 1/n_ );	// v_ must be non-complex.
-	}
+	/// Returns the [floating point] p_ root of v_.
+	template< typename T, std::floating_point P > 
+	constexpr auto root( const T & v_, P p_ )	noexcept	{	return std::pow( v_, 1/p_ );						}
 
 	/// Returns the square root of v_.
 	template< typename T > 
