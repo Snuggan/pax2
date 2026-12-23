@@ -12,7 +12,7 @@ namespace pax {
 	/// - The numerator and denominator never have a common denominator (well, it is +-1).
 	/// - The denominator is never negative.
 	/// - There is no special handling of overflow. It just overflows.
-	/// - The denominator is never zero unless constructing it with a zero denominator, doing invert() with a zero 
+	/// - The denominator is never zero unless constructing it with a zero denominator, doing invert() with a zero
 	///	  numerator, or after division by zero. These cases are all ub.
 	/// - Interface based upon http://wg21.link/P1438
 	template< std::signed_integral I_ >
@@ -23,6 +23,8 @@ namespace pax {
 		static constexpr Rat raw( I n_, I d_ )	 		  noexcept	{
 			Rat				temp{};
 			temp.n  = n_;	temp.d = d_;	// No gcd.
+			assert( ( temp.d >= 0 )	&& "Rational: denumerator is negative (at raw)." );
+			assert( ( temp.d != 0 )	&& "Rational: denumerator is zero (at raw)." );
 			return temp;
 		}
 		I					n{}, d{ 1 };
@@ -41,13 +43,15 @@ namespace pax {
 			while( d_ != 0 )	{ const I	t{ n_ % d_ };	n_ = d_;	d_ = t;	}	// Calculate gcd.
 			n_				  = ( d >= 0 ) ? abs_( n_ ) : -abs_( n_ );				// Get correct sign.
 			if( n_ != 1 )  		{ n/= n_;	d/= n_; }								// Remove gcd.
-			assert( this->valid() && "Denumerator is non-positive. denominator." );
+			assert( ( d >= 0 )	&& "Rational: denumerator is negative (at constructor)." );
+			assert( ( d != 0 )	&& "Rational: denumerator is zero (at constructor)." );
+			// assert( this->valid() && "Rational: denumerator is non-positive (at constructor)." );
 		}
 
 		/// Create the approximate Rational of a floating point value.
 		/// Todo: Remove this?
 		template< std::floating_point F >
-		constexpr Rational_base( F x, I max_denom = 0 )	  noexcept	:	n{ 1 }, d{} {
+		explicit constexpr Rational_base( F x, I max_denom = 0 ) noexcept : n{ 1 }, d{} {
 			constexpr F eps			  = std::numeric_limits< F >::epsilon()*1e3;
 			const bool negative		  = x < 0;
 			x						  = abs_( x );
@@ -77,17 +81,18 @@ namespace pax {
 		constexpr bool valid()						const noexcept	{	return d >  0;									}
 		constexpr value_type num()					const noexcept	{	return n;										}
 		constexpr value_type denom()				const noexcept	{	return d;										}
+		constexpr friend Rat abs( Rat r )				  noexcept	{	return raw( abs_( r.n ), r.d );					}
 		constexpr Rat fraction()					const noexcept	{	return raw( abs_( n )%d, d );					}
-		constexpr friend I trunc( Rat r )				  noexcept	{	return r.n / r.d;								}
 		constexpr friend I mod  ( Rat r )				  noexcept	{	return r.n % r.d;								}
+		constexpr friend I trunc( Rat r )				  noexcept	{	return r.n / r.d;								}
 		constexpr friend I floor( Rat r )				  noexcept	{	return trunc(r) - ( mod(r) && ( r.n<0 ) );		}
 		constexpr friend I ceil ( Rat r )				  noexcept	{	return trunc(r) + ( mod(r) > 0 );				}
-		constexpr friend I round( Rat r )				  noexcept	{	return trunc(r) + 
+		constexpr friend I round( Rat r )				  noexcept	{	return trunc(r) +
 															( ( 2*abs_( mod( r ) ) < r.d ) ? 0 : r.n < 0 ? -1 : 1 );	}
 
 		template< std::floating_point F >
-		constexpr auto operator== ( F f )			const noexcept	{	return F( *this ) == f;							}
-		constexpr bool operator== ( Rat r )			const noexcept	{	return  ( n == r.n ) && ( d == r.d );			}
+		constexpr auto operator==( F f )			const noexcept	{	return F( *this ) == f;							}
+		constexpr bool operator==( Rat r )			const noexcept	{	return  ( n == r.n ) && ( d == r.d );			}
 
 		template< std::floating_point F >
 		constexpr auto operator<=>( F f )			const noexcept	{	return F( *this ) <=> f;						}
@@ -102,8 +107,10 @@ namespace pax {
 		constexpr Rat & negate()						  noexcept	{	n = -n;						return *this;		}
 
 		/// Swap numerator and denominator. Ub if !*this.
-		constexpr Rat & invert()						  noexcept	{	return *this = ( n >= 0 )	? raw(  d,  n ) 
-																									: raw( -d, -n );	}
+		constexpr Rat & invert()						  noexcept	{
+			assert( ( n != 0 )	&& "Rational: denumerator is zero (at invert)." );
+			return *this = ( n >= 0 ) ? raw( d, n ) : raw( -d, -n );
+		}
 
 		constexpr Rat & operator++()					  noexcept	{	n += d;						return *this;		}
 		constexpr Rat & operator--()					  noexcept	{	n -= d;						return *this;		}
@@ -135,30 +142,14 @@ namespace pax {
 		constexpr friend Rat operator*( I i, Rat r )	  noexcept	{	return r *= i;									}
 		constexpr friend Rat operator/( I i, Rat r )	  noexcept	{	return { i*r.d, r.n };							}
 
-		constexpr friend Rat abs( Rat r )				  noexcept	{	return raw( abs_( r.n ), r.d );					}
 		constexpr friend Rat pow( Rat r, int p )		  noexcept	{
-			if( p>=0 ) {
-				switch( p ) {
-					case 0:			return Rat{ 1 };
-					case 1:			return r;
-					case 2:			return raw( r.n*r.n, r.d*r.d );
-					case 3:			return raw( r.n*r.n*r.n, r.d*r.d*r.d );
-				}
-				while( !( p & 1 ) ) {				// Remove the power of two part of p, so while p is even...
-					p			>>= 1;				// Half p.
-					r.n *= r.n;		r.d *= r.d;		// Square r.
-				}
-				if( p==1 )			return r;		// If p was a power of two exactly, we are done.
-				Rat	rr			  = r;				// For any power p: after the above, we know that p is odd.
-				while( true ) {
-					p			>>= 1;				// Half p.
-					r.n *= r.n;		r.d *= r.d;		// Square r.
-					if( p & 1 ) {					// If p is odd...
-						rr.n*= r.n;	rr.d*= r.d;
-						if( p==1 )	return rr;
-					}
-				}
-			} else	return pow( r, -p ).invert();
+			if( p < 0 )		{	r.invert();		p = -p;		}
+			Rat					rr = ( p & 1 ) ? r : Rat{ 1 };
+			while( p > 1 ) {
+				r.n *= r.n;		r.d *= r.d;
+				if( ( p >>= 1 ) & 1 )	{	rr.n*= r.n;	rr.d*= r.d;		}
+			}
+			return rr;
 		}
 	};
 
@@ -166,6 +157,12 @@ namespace pax {
 	using Rational16	  = Rational_base< std::int16_t >;
 	using Rational32	  = Rational_base< std::int32_t >;
 	using Rational64	  = Rational_base< std::int64_t >;
+
+	template< typename Out, std::integral I >
+	Out & operator<<(
+		Out							  & out_,
+		const Rational_base< I >		fr_
+	) {	return out_ << std::format( "{}", fr_ );	}
 
 }	// namespace pax
 
@@ -178,10 +175,4 @@ namespace std {
 			return formatter< string >::format( res, ctx );
 		}
 	};
-
-	template< typename Out, std::integral I >
-	Out & operator<<(
-		Out									  & out_,
-		const pax::Rational_base< I >			fr_
-	) {	return out_ << std::format( "{}", fr_ );							}
 }	// namespace std

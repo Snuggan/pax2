@@ -11,37 +11,15 @@
 namespace pax { 
 
 	// Implements the power of N by clever repeated multiplication.
-	template< typename T, typename Int > 
-		requires std::is_integral_v< Int >
-	constexpr T power_detail( T v_, Int n_ )		noexcept	{
-		switch( n_ ) {
-			case  0: 	return T( 1 );
-			case  1: 	return v_;
-			case  2: 	return v_*v_;
-			case  3: 	return v_*v_*v_;
+	template< typename T >
+	constexpr T power_detail( T v_, int p_ )			noexcept	{
+		if( p_ < 0 )	{	v_ = T{1}/v_;		p_ = -p_;		}
+		T					v  = ( p_ & 1 ) ? v_ : T{1};
+		while( p_ > 1 ) {
+			v_ *= v_;
+			if( ( p_ >>= 1 ) & 1 )	v *= v_;
 		}
-		if constexpr( std::is_signed_v< Int > )
-			if( n_ < 0 ) return T( 1 )/power_detail( v_, -n_ );
-	
-		// Remove the power of two part of n_.
-		while( !( n_ & 1 ) ) {	// While n_ is even...
-			n_>>= 1;			// Half n_.
-			v_*= v_;			// Square v_.
-		}
-
-		// If n_ was a power of two exactly, we are done.
-		if( n_ == 1 )			return v_;
-
-		// For any power n_...
-		T	r = v_;				// After the above, we know that n_ is odd.
-		while( true ) {
-			n_>>= 1;			// Half n_.
-			v_*= v_;			// Square v_.
-			if( n_ & 1 ) {		// If n_ is odd...
-				r*=v_;
-				if( n_ == 1 )	return r;
-			}
-		}
+		return v;
 	}
 
 	/// Calculates the power of N by clever repeated multiplication.
