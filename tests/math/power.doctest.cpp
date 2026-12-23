@@ -131,11 +131,11 @@ namespace pax {
 
 		DOCTEST_FAST_CHECK_EQ( power( root(  2.0,  1 ),   1 ),	doctest::Approx(  2 ) );
 		DOCTEST_FAST_CHECK_EQ( power( root(  2.0,  2 ),   2 ),	doctest::Approx(  2 ) );
-		DOCTEST_FAST_CHECK_EQ( square( root(  2.0,  2 ) ),		doctest::Approx(  2 ) );
-		DOCTEST_FAST_CHECK_EQ( square( square_root(  2.0 ) ),	doctest::Approx(  2 ) );
+		DOCTEST_FAST_CHECK_EQ( x2( root(  2.0,  2 ) ),			doctest::Approx(  2 ) );
+		DOCTEST_FAST_CHECK_EQ( x2( root2(  2.0 ) ),				doctest::Approx(  2 ) );
 		DOCTEST_FAST_CHECK_EQ( power( root(  2.0,  3 ),   3 ),	doctest::Approx(  2 ) );
-		DOCTEST_FAST_CHECK_EQ( cube ( root(  2.0,  3 ) ),		doctest::Approx(  2 ) );
-		DOCTEST_FAST_CHECK_EQ( cube( cube_root(  2.0 ) ),		doctest::Approx(  2 ) );
+		DOCTEST_FAST_CHECK_EQ( x3 ( root(  2.0,  3 ) ),			doctest::Approx(  2 ) );
+		DOCTEST_FAST_CHECK_EQ( x3( root3(  2.0 ) ),				doctest::Approx(  2 ) );
 		DOCTEST_FAST_CHECK_EQ( power( root(  2.0,  4 ),   4 ),	doctest::Approx(  2 ) );
 		DOCTEST_FAST_CHECK_EQ( power( root(  2.0,  5 ),   5 ),	doctest::Approx(  2 ) );
 		DOCTEST_FAST_CHECK_EQ( power( root(  2.0,  6 ),   6 ),	doctest::Approx(  2 ) );
