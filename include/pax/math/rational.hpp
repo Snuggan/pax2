@@ -45,7 +45,6 @@ namespace pax {
 			if( n_ != 1 )  		{ n/= n_;	d/= n_; }								// Remove gcd.
 			assert( ( d >= 0 )	&& "Rational: denumerator is negative (at constructor)." );
 			assert( ( d != 0 )	&& "Rational: denumerator is zero (at constructor)." );
-			// assert( this->valid() && "Rational: denumerator is non-positive (at constructor)." );
 		}
 
 		/// Create the approximate Rational of a floating point value.
@@ -143,11 +142,11 @@ namespace pax {
 		constexpr friend Rat operator/( I i, Rat r )	  noexcept	{	return { i*r.d, r.n };							}
 
 		constexpr friend Rat pow( Rat r, int p )		  noexcept	{
-			if( p < 0 )		{	r.invert();		p = -p;		}
-			Rat					rr = ( p & 1 ) ? r : Rat{ 1 };
-			while( p > 1 ) {
-				r.n *= r.n;		r.d *= r.d;
-				if( ( p >>= 1 ) & 1 )	{	rr.n*= r.n;	rr.d*= r.d;		}
+			if( p < 0 )		{	p	  = -p;			r.invert();		}
+			Rat					rr	  = ( p & 1 ) ? r : Rat{ 1 };
+			while( p > 1 )	{
+				r.n	 *= r.n;	r.d	 *= r.d;
+				if( ( p >>= 1 ) & 1 )	{	rr.n*= r.n;	rr.d*= r.d;	}
 			}
 			return rr;
 		}
