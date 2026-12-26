@@ -27,13 +27,15 @@
 namespace pax {
 	namespace poly {
 		template< typename A >
-		concept algebraic_ = requires( std::decay_t< A > a, const A c, const A d, const int i ) {
-			a =  d;
-			c == d;		c != d;		c <  d;		c <= d;		c >= d;		c >  d;
+		concept algebraic_ = requires( std::decay_t< A > a, const A b, const int i ) {
 			++a;		--a;		a++;		a--;
-			c +  d;		c -	 d;		c *  d;		c /  d;		-c;
-			a += d;		a -= d;		a *= d;		a /= d;		a += i;		a -= i;		a *= i;		a /= i;
-			i +  d;		i -	 d;		i *  d;		i /  d;		c +  i;		c -	 i;		c *  i;		c /  i;
+			a =  b;		-b;			b == b;		b != b;
+			b <  b;		b <= b;		b >= b;		b >  b;
+			a += b;		a -= b;		a *= b;		a /= b;
+			a += i;		a -= i;		a *= i;		a /= i;
+			b +  b;		b -	 b;		b *  b;		b /  b;
+			i +  b;		i -	 b;		i *  b;		i /  b;
+			b +  i;		b -	 i;		b *  i;		b /  i;
 		};
 
 		template< typename ... F >	concept floating	= ( std::floating_point < std::decay_t< F > > && ... );
@@ -659,7 +661,7 @@ namespace pax {
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto dickson1( const X a ) noexcept {
-			if	constexpr( N == 0 )	return polynull< X >;
+			if	constexpr( N == 0 )		return polynull< X >;
 			else if constexpr( N == 1 )	return high_one< 1, X >;
 			else if constexpr( N == 2 )	return polynomial< what_even_coeffs< horner_default >::type, X >( -2*a, 0, 1 );
 			else						return dickson1< N-1, X >( a ).template shift< 1 >() - a*dickson1< N-2, X >( a );
@@ -697,10 +699,25 @@ namespace pax {
 		template< algebraic X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
 		template< algebraic X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
 
+		/// Gegenbauer polynomials: https://en.wikipedia.org/wiki/Gegenbauer_polynomials
+		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
+		template< std::size_t N, algebraic X = double >
+		constexpr auto gegenbauer( const X alpha ) noexcept {
+			if	constexpr( N == 0 )		return high_one< 0, X >;
+			else if constexpr( N == 1 )	return High_one< 1, X >( 2*alpha );
+			else {
+				const auto v = 2*alpha - 2;
+				return (
+					 gegenbauer< N-1, X >( alpha ).template shift< 1 >() * ( 2*N + v )
+					-gegenbauer< N-2, X >( alpha ) * ( N + v )
+				)/N;
+			}
+		}
+
 		/// Probabilist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
-		constexpr auto hermite1		=   hermite1< N-1, X >.template shift< 1 >() - (N-1)*hermite1< N-2, X >;
+		constexpr auto hermite1		= hermite1< N-1, X >.template shift< 1 >() - (N-1)*hermite1< N-2, X >;
 		template< algebraic X >	constexpr auto hermite1< 0, X > = high_one< 0, X >;
 		template< algebraic X >	constexpr auto hermite1< 1, X > = high_one< 1, X >;
 
@@ -803,13 +820,13 @@ namespace pax {
 
 		/// Wilkinsons polynomial: https://en.wikipedia.org/wiki/Wilkinson%27s_polynomial
 		constexpr auto wilkinsons	= polynomial< horner_default >( 
-			2'432'902'008'176'640'000.0L, -8752'948'036'761'600'000.0L, 13803'759'753'640'704'000.0L,
+			  2'432'902'008'176'640'000.0L, -8752'948'036'761'600'000.0L, 13803'759'753'640'704'000.0L,
 			-12'870'931'245'150'988'800.0L,  8037'811'822'645'051'776.0L, -3599'979'517'947'607'200.0L, 
-			1'206'647'803'780'373'360.0L,  -311'333'643'161'390'640.0L,	63'030'812'099'294'896.0L, 
-				-10'142'299'865'511'450.0L,	1'307'535'010'540'395.0L,	-135'585'182'899'530.0L, 
-					11'310'276'995'381.0L,		-756'111'184'500.0L,			40'171'771'630.0L, 
-						-1'672'280'820.0L,				53'327'946.0L,				-1'256'850.0L, 
-								20'615.0L,					-210.0L,						1.0L
+			  1'206'647'803'780'373'360.0L,  -311'333'643'161'390'640.0L,	 63'030'812'099'294'896.0L, 
+				-10'142'299'865'511'450.0L,		1'307'535'010'540'395.0L,	-   135'585'182'899'530.0L, 
+					 11'310'276'995'381.0L,			 -756'111'184'500.0L,			 40'171'771'630.0L, 
+						 -1'672'280'820.0L,				   53'327'946.0L,				 -1'256'850.0L, 
+								 20'615.0L,						 -210.0L,						  1.0L
 		);
 }	}	// namespace pax::poly
 

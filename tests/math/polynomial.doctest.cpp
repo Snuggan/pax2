@@ -352,6 +352,7 @@ namespace pax::test {
 	DOCTEST_TEST_CASE( "polynomial gcd" ) {
 		// const auto p0 = prat*polynomial( Rational( 1 ), Rational( 10 ), Rational( 5 ) );
 		// const auto p1 = prat*polynomial( Rational( 4 ), Rational(  8 ) );
+		// std::cerr << p		  << " (p)\n";
 		// std::cerr << p0 / p1  << " (p0/p1)\n";
 		// std::cerr << p0 % p1  << " (p0%p1)\n";
 		// std::cerr << p0 << " (p0)\n";
@@ -530,6 +531,16 @@ namespace pax::poly::test {
 		static_assert( fibonacci< 6 > == polynomial( 0.0, 3, 0, 4, 0, 1 ) );
 		static_assert( fibonacci< 6 >( 1 ) == 0 + 3 + 0 + 4 + 0 + 1 );
 		static_assert( fibonacci< 6, Rational >( 1 ) == 0 + 3 + 0 + 4 + 0 + 1 );
+	}
+	DOCTEST_TEST_CASE( "polynomial Gegenbauer" ) {
+		DOCTEST_FAST_CHECK_UNARY( gegenbauer< 2 >( 0.5 ).every_2nd_coeff );
+		DOCTEST_FAST_CHECK_EQ( gegenbauer< 2 >( 0.5 ), polynomial( -0.5, 0, 1.5 ) );
+		DOCTEST_FAST_CHECK_EQ( gegenbauer< 2 >( 0.5 )( 2.0 ), -0.5 + 1.5*4 );
+
+		DOCTEST_FAST_CHECK_UNARY( gegenbauer< 3 >( Rational{ 1, 2 } ).every_2nd_coeff );
+		DOCTEST_FAST_CHECK_EQ( gegenbauer< 3 >( Rational{ 1, 2 } ), 
+			polynomial( Rational{}, Rational{ -3, 2 }, Rational{}, Rational{ 5, 2 } ) );
+		DOCTEST_FAST_CHECK_EQ( gegenbauer< 3 >( Rational{ 1, 2 } )( Rational{ 2 } ), 17 );
 	}
 	DOCTEST_TEST_CASE( "polynomial hermite" ) {
 		static_assert( hermite1< 5 >.every_2nd_coeff );
