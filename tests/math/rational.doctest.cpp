@@ -3,7 +3,7 @@
 
 #include <pax/math/rational.hpp>
 #include <pax/doctest.hpp>
-#include <cmath>
+#include <cmath>		// std::trunc, std::round, ...
 
 
 namespace pax::test {
@@ -11,11 +11,6 @@ namespace pax::test {
 	DOCTEST_TEST_CASE( "Rational basics" ) {
 		static_assert( Rational{} 				==  Rational{ 0, 1 } );
 		static_assert( Rational{ 2 } 			==  Rational{ 2, 1 } );
-		DOCTEST_FAST_CHECK_EQ( Rational{  0.0 }, Rational{  0,  1 } );
-		DOCTEST_FAST_CHECK_EQ( Rational{  0.5 }, Rational{  1,  2 } );
-		DOCTEST_FAST_CHECK_EQ( Rational{ -0.5 }, Rational{ -1,  2 } );
-		DOCTEST_FAST_CHECK_EQ( Rational{  0.000'01, 10'00'000 }, Rational{  1, 100'000 } );
-		DOCTEST_FAST_CHECK_EQ( Rational{ -0.000'01, 10'00'000 }, Rational{ -1, 100'000 } );
 
 		static_assert( double(  Rational{} ) 				==  0 );
 		static_assert( double(  Rational{  2 } ) 			==  2 );
@@ -196,6 +191,13 @@ namespace pax::test {
 		DOCTEST_FAST_CHECK_EQ( std::format( "{}", Rational{ -8 } ),		"-8" );
 		DOCTEST_FAST_CHECK_EQ( std::format( "{}", Rational{  8, 6 } ),  "(4/3)" );
 		DOCTEST_FAST_CHECK_EQ( std::format( "{}", Rational{ -8, 6 } ),	"(-4/3)" );
+	}
+	DOCTEST_TEST_CASE( "Rational float2rational" ) {
+		DOCTEST_FAST_CHECK_EQ( float2rational( 0.0 ), Rational{  0,  1 } );
+		DOCTEST_FAST_CHECK_EQ( float2rational( 0.5 ), Rational{  1,  2 } );
+		DOCTEST_FAST_CHECK_EQ( float2rational(-0.5 ), Rational{ -1,  2 } );
+		DOCTEST_FAST_CHECK_EQ( float2rational( 0.000'01, 10'00'000 ), Rational{  1, 100'000 } );
+		DOCTEST_FAST_CHECK_EQ( float2rational(-0.000'01, 10'00'000 ), Rational{ -1, 100'000 } );
 	}
 
 }	// namespace pax::poly::test

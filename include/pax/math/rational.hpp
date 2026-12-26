@@ -47,27 +47,6 @@ namespace pax {
 			assert( ( d != 0 )	&& "Rational: denumerator is zero (at constructor)." );
 		}
 
-		/// Create the approximate Rational of a floating point value.
-		/// Todo: Remove this?
-		template< std::floating_point F >
-		explicit constexpr Rational_base( F x, I max_denom = 0 ) noexcept : n{ 1 }, d{} {
-			constexpr F eps			  = std::numeric_limits< F >::epsilon()*1e3;
-			const bool negative		  = x < 0;
-			x						  = abs_( x );
-			max_denom				  = ( max_denom < 10'000 ) ? 10'000 : max_denom;
-			I			 				n0{}, d0{ 1 };
-			while( true ) {
-				const auto y		  = I( x );
-				if( ( y != 0 ) && ( d > ( max_denom - d0 )/y ) )		break;
-				const I n2			  = y*n + n0;	n0 = n; n = n2;
-				const I d2			  = y*d + d0;	d0 = d; d = d2;
-				x					 -= y;
-				if( ( abs_( x ) < eps ) || ( d >= max_denom ) )			break;
-				x					  = 1.0/x;
-			}
-			n						  = negative ? -n : n;
-		}
-
 		constexpr Rational_base( I n_ )					  noexcept	:	n{ n_ } {}
 		constexpr Rat & operator=( I n_ )				  noexcept	{	n = n_;		d = 1;			return *this;		}
 		constexpr Rat & assign( I n_, I d_ )			  noexcept	{	return *this = { n_, d_ };						}
@@ -156,6 +135,30 @@ namespace pax {
 	using Rational16	  = Rational_base< std::int16_t >;
 	using Rational32	  = Rational_base< std::int32_t >;
 	using Rational64	  = Rational_base< std::int64_t >;
+	
+
+	/// Create the approximate Rational of a floating point value.
+	template< std::floating_point F >
+	constexpr Rational float2rational( F x, std::intmax_t max_denom = 0 ) noexcept {
+		using I = Rational::value_type;
+		I							n{ 1 }, d{};
+		constexpr F eps			  = std::numeric_limits< F >::epsilon()*1e3;
+		max_denom				  = ( max_denom < 10'000 ) ? 10'000 : max_denom;
+		const bool negative		  = x < 0;
+		x						  = negative ? -x : x;
+		I			 				n0{}, d0{ 1 };
+		while( true ) {
+			const auto y		  = I( x );
+			if( ( y != 0 ) && ( d > ( max_denom - d0 )/y ) )				break;
+			const I n2			  = y*n + n0;	n0 = n; n = n2;
+			const I d2			  = y*d + d0;	d0 = d; d = d2;
+			x					 -= y;
+			if( ( ( ( x >= 0 ) ? x : -x ) < eps ) || ( d >= max_denom ) )	break;
+			x					  = 1.0/x;
+		}
+		return { negative ? -n : n, d };
+	}
+	
 
 	template< typename Out, std::integral I >
 	Out & operator<<(
