@@ -13,14 +13,14 @@
 //	Contact: peder ( at ) axensten.se
 
 #pragma once
-#include "rational.hpp"
 #include <span>
 #include <array>
 #include <vector>
 #include <algorithm>	// std::ranges::equal, std::lexicographical_compare_three_way, etc.
 #include <cmath>		// std::fma
-#include <numeric>		// std::gcd
 #include <format>
+
+#include <numeric>		// std::gcd
 #include <iostream>
 
 
@@ -612,8 +612,8 @@ namespace pax {
 		};
 
 		/// Bernoulli polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
-		/// For accuracy, the default value type is Rational.
-		template< std::size_t N, algebraic X = Rational >
+		/// For accuracy, the recommended value type is Rational, but any floating point type will do.
+		template< std::size_t N, algebraic X >
 		constexpr auto Bernoulli() noexcept {
 			using Prat = Polynomial< horner_default, X, N+1 >;
 			if constexpr( N == 0 )						return Prat{{ 1 }};
@@ -625,7 +625,7 @@ namespace pax {
 				return p;
 			}
 		}
-		template< std::size_t N, algebraic X = Rational >
+		template< std::size_t N, algebraic X >
 		constexpr auto bernoulli	= Bernoulli< N, X >();
 
 		/// Bessel polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
@@ -675,8 +675,8 @@ namespace pax {
 		}
 
 		/// Euler polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
-		/// For accuracy, the default value type is Rational.
-		template< std::size_t N, algebraic X = Rational >
+		/// For accuracy, the recommended value type is Rational, but any floating point type will do.
+		template< std::size_t N, algebraic X >
 		constexpr auto Euler() {
 			static constexpr auto		bern = Bernoulli< N+1, X >();
 			static constexpr auto		pre  = X( 2 )/( N+1 );
@@ -686,7 +686,7 @@ namespace pax {
 			for( std::size_t i=N; i>0; i-- )		res[ i ] = bern[ i ]*( pre - ( twos *= 2 ) );
 			return res;
 		}
-		template< std::size_t N, algebraic X = Rational >
+		template< std::size_t N, algebraic X >
 		constexpr auto euler		= Euler< N, X >();
 
 		/// Fibonacci polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
@@ -728,7 +728,6 @@ namespace pax {
 		}
 
 		/// Generalized Laguerre polynomials: https://en.wikipedia.org/wiki/Laguerre_polynomials
-		/// There is no need for a laguerre_generalized_rat as you can call laguerre_generalized< N >( Rational{} ).
 		template< std::size_t N, algebraic X = double >
 		constexpr auto laguerre_generalized( const X a ) noexcept {
 			if constexpr( N == 0 )		return high_one< 0, X >;
@@ -742,7 +741,6 @@ namespace pax {
 		}
 
 		/// Laguerre polynomials: https://en.wikipedia.org/wiki/Laguerre_polynomials
-		/// There is no need for a laguerre_rat as the default laguerre< N > is Rational{}.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto laguerre		= laguerre_generalized< N, X >( X{} );
 

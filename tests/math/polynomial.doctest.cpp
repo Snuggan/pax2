@@ -427,7 +427,7 @@ namespace pax::poly::test {
 		static_assert( abel< 6, Rational >( 2 )( 1 ) == -161051 );
 	}
 	DOCTEST_TEST_CASE( "polynomial bernoulli" ) {
-		static_assert( !bernoulli< 6 >.every_2nd_coeff );
+		static_assert( !bernoulli< 6, double >.every_2nd_coeff );
 		static_assert(  bernoulli< 6, Rational >		== polynomial( 1.0/42, 0, -1.0/2, 0, 5.0/2, -3, 1 ) );
 		static_assert(  bernoulli< 6, Rational >( 1 )	== 1.0/42 );
 		static_assert(  bernoulli< 6, Rational >.template cast< double >()
@@ -515,7 +515,7 @@ namespace pax::poly::test {
 		static_assert( dickson2< 4 >( two )( 1 ) == a*a + 0 + -3.0*a + 0 + 1 );
 	}
 	DOCTEST_TEST_CASE( "polynomial euler" ) {
-		static_assert( !euler< 6 >.every_2nd_coeff );
+		static_assert( !euler< 6, double >.every_2nd_coeff );
 		static_assert(  euler< 6, Rational >		== polynomial( 0, -3, 0, 5, 0, -3, 1 ) );
 		static_assert(  euler< 6, Rational >(  1 )	== 0 );
 		static_assert(  euler< 6, Rational >( -1 )	== 2 );
