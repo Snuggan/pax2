@@ -321,7 +321,7 @@ namespace pax {
 
 
 	template< typename T, unsigned Digits = -1u > constexpr T Delta	  = T{};
-	template< std::floating_point F, unsigned Digits = -1u >
+	template< std::floating_point F, unsigned Digits >
 	constexpr F Delta< F, Digits >									  = F{ 0.1 } * Delta< F, Digits - 1 >;
 	template< std::floating_point F > constexpr F Delta< F,  0u >	  = F{ 1 };
 	template< std::floating_point F > constexpr F Delta< F, -1u >	  = 100*std::numeric_limits< F >::epsilon();
