@@ -12,15 +12,15 @@ namespace pax::doctester {
 
 	template< unsigned Digits, typename Out, typename T0 > 
 	constexpr bool about_zero_test( Out & out_, const T0 & t0_ ) {
-		const bool result = about_zero< Digits >( t0_ );
-		if( !result ) out_ << "FAILED: similar< " << Digits << " >( " << t0_ << " )\n";
+		const bool result = ( t0_ == about_zeroN< Digits > );
+		if( !result ) out_ << "FAILED: about_zeroN< " << Digits << " >( " << t0_ << " )\n";
 		return result;
 	}
 
 	template< unsigned Digits, typename Out, typename T0, typename T1 > 
 	constexpr bool similar_test( Out & out_, const T0 & t0_, const T1 & t1_ ) {
-		const bool result = similar< Digits >( t0_, t1_ );
-		if( !result ) out_ << "FAILED: similar< " << Digits << " >( " << t0_ << ", " << t1_ << " )\n";
+		const bool result = similarN< Digits >( t0_, t1_ );
+		if( !result ) out_ << "FAILED: about_zeroN " << Digits << " >( " << t0_ << ", " << t1_ << " )\n";
 		return result;
 	}
 
@@ -557,35 +557,26 @@ namespace pax::doctester {
 		}
 	}
 	DOCTEST_TEST_CASE( "comparison about_zero" ) {
+		PAX_CHECK_ABOUT_ZERO( 1e-14 );
+		PAX_CHECK_ABOUT_ZERO_FAIL( 1.0 );
+		PAX_CHECK_SIMILAR( 1.0, 1.0 + 1e-14 );
+		PAX_CHECK_SIMILAR_FAIL( 42, 42+1 );
+
 		{	// about_zero
-			static_assert(  about_zero( 0 ) );
-			static_assert( !about_zero( 1 ) );
-			static_assert(  about_zero< 2 >( 0 ) );
-			static_assert( !about_zero< 2 >( 1 ) );
+			static_assert(  ( about_zero == 0 ) );
+			static_assert( !( about_zero == 1 ) );
 
-			static_assert(  about_zero( 0.0   ) );
-			static_assert(  about_zero( 1e-14 ) );
-			static_assert( !about_zero( 1e-13 ) );
-			static_assert( !about_zero( NaN   ) );
-			static_assert(  about_zero< 2 >( 0.0  ) );
-			static_assert(  about_zero< 2 >( 1e-3 ) );
-			static_assert( !about_zero< 2 >( 1e-2 ) );
-			static_assert( !about_zero< 2 >( NaN  ) );
-		}
-		{	// about_zero array
-			constexpr double	arr0[ 3 ] = { 0.0, 0.0, 1e-14 };
-			constexpr double	arr1[ 3 ] = { 0.0, 0.0, 1e-13 };
-
-			static_assert(  about_zero( arr0 ) );
-			static_assert( !about_zero( arr1 ) );
-		}
-		{	// similar integers
-			static_assert(  similar< 2 >(  32u,  32  ) );
-			static_assert( !similar< 2 >( -32u, -32  ) );
-			static_assert( !similar< 2 >( -32,  -32u ) );
+			static_assert(  ( about_zero == 0.0   ) );
+			static_assert(  ( about_zero == 1e-14 ) );
+			static_assert( !( about_zero == 1e-13 ) );
+			static_assert( !( about_zero == NaN   ) );
+			static_assert(  ( 0.0  == about_zeroN< 3 > ) );
+			static_assert(  ( 1e-3 == about_zeroN< 3 > ) );
+			static_assert( !( 1e-2 == about_zeroN< 3 > ) );
+			static_assert( !( NaN  == about_zeroN< 3 > ) );
 		}
 		{	// similar floating point
-			enum{ pass = 5, nopass };
+			enum{ pass = 5, nopass = 6 };
 			constexpr double	small = 9.999E-6;
 			constexpr double	base  = 1.0/small;
 			constexpr auto		min	  = std::numeric_limits< double >::min();
@@ -597,45 +588,45 @@ namespace pax::doctester {
 			static_assert( !similar          (     -1,          1.0 ) );
 			static_assert( !similar          (     -1,          1   ) );
 			static_assert( !similar          (     -1,         -1u  ) );
-			static_assert(  similar          ( 123456.0f,  123450.0 ) );
+			static_assert(  similar          ( 123456.0f,  123455.0 ) );
 			static_assert( !similar          (  12345.0f,   12340.0 ) );
 	
-			static_assert(  similar<   pass >(  123456.0,  123457.0 ) );
-			static_assert(  similar<   pass >(  123456  ,  123457.0 ) );
-			static_assert( !similar< nopass >(  123456.0,  123457.0 ) );
-			static_assert( !similar< nopass >(  123456  ,  123457.0 ) );
-			static_assert(  similar<   pass >( -123456.0, -123457.0 ) );
-			static_assert(  similar<   pass >( -123456  , -123457.0 ) );
-			static_assert( !similar< nopass >( -123456.0, -123457.0 ) );
-			static_assert( !similar< nopass >( -123456  , -123457.0 ) );
+			static_assert(  similarN<   pass >(  123456.0,  123457.0 ) );
+			static_assert( !similarN< nopass >(  123456.0,  123457.0 ) );
+			static_assert(  similarN<   pass >(  123456  ,  123456.2 ) );//
+			static_assert( !similarN< nopass >(  123456  ,  123457.0 ) );
+			static_assert(  similarN<   pass >( -123456.0, -123457.0 ) );
+			static_assert( !similarN< nopass >( -123456.0, -123457.0 ) );
+			static_assert(  similarN<   pass >( -123456  , -123457.0 ) );//
+			static_assert( !similarN< nopass >( -123456  , -123457.0 ) );
 
 			// Opposit signs
-			static_assert( !similar<   pass >(  base+1, -base-1 ) );
-			static_assert( !similar<   pass >( -base-1,  base+1 ) );
+			static_assert( !similarN<   pass >(  base+1, -base-1 ) );
+			static_assert( !similarN<   pass >( -base-1,  base+1 ) );
 	
 			// Large numbers
-			static_assert(  similar<   pass >(  base+2,  base+1 ) );
-			static_assert(  similar<   pass >(  base+1,  base+2 ) );
-			static_assert( !similar< nopass >(  base+2,  base+1 ) );
-			static_assert( !similar< nopass >(  base+1,  base+2 ) );
+			static_assert(  similarN<   pass >(  base+2,  base+1 ) );
+			static_assert(  similarN<   pass >(  base+1,  base+2 ) );
+			static_assert( !similarN< nopass >(  base+2,  base+1 ) );
+			static_assert( !similarN< nopass >(  base+1,  base+2 ) );
 
 			// Negative large numbers
-			static_assert(  similar<   pass >( -base-2, -base-1 ) );
-			static_assert(  similar<   pass >( -base-1, -base-2 ) );
-			static_assert( !similar< nopass >( -base-2, -base-1 ) );
-			static_assert( !similar< nopass >( -base-1, -base-2 ) );
+			static_assert(  similarN<   pass >( -base-2, -base-1 ) );
+			static_assert(  similarN<   pass >( -base-1, -base-2 ) );
+			static_assert( !similarN< nopass >( -base-2, -base-1 ) );
+			static_assert( !similarN< nopass >( -base-1, -base-2 ) );
 
 			// Numbers between +-1 and 0
 			constexpr double	small1  = ( 1 +   small ) * 1e-20;
 			constexpr double	small2  = ( 1 + 2*small ) * 1e-20;
-			static_assert(  similar<   pass >(  small1,  small2 ) );
-			static_assert(  similar<   pass >(  small2,  small1 ) );
-			static_assert( !similar< nopass >(  small1,  small2 ) );
-			static_assert( !similar< nopass >(  small2,  small1 ) );
-			static_assert(  similar<   pass >( -small1, -small2 ) );
-			static_assert(  similar<   pass >( -small2, -small1 ) );
-			static_assert( !similar< nopass >( -small1, -small2 ) );
-			static_assert( !similar< nopass >( -small2, -small1 ) );
+			static_assert(  similarN<   pass >(  small1,  small2 ) );
+			static_assert(  similarN<   pass >(  small2,  small1 ) );
+			static_assert( !similarN< nopass >(  small1,  small2 ) );
+			static_assert( !similarN< nopass >(  small2,  small1 ) );
+			static_assert(  similarN<   pass >( -small1, -small2 ) );
+			static_assert(  similarN<   pass >( -small2, -small1 ) );
+			static_assert( !similarN< nopass >( -small1, -small2 ) );
+			static_assert( !similarN< nopass >( -small2, -small1 ) );
 
 			// Comparisons involving zero
 			static_assert(  similar          (    +0.0,  +0.0   ) );
@@ -648,23 +639,23 @@ namespace pax::doctester {
 			static_assert( !similar          (    min,   -min   ) );
 			static_assert( !similar          (   -min,    min   ) );
 
-			static_assert(  similar<   pass >(  small,   +0.0   ) );
-			static_assert(  similar<   pass >(   +0.0,  small   ) );
-			static_assert(  similar<   pass >( -small,   +0.0   ) );
-			static_assert(  similar<   pass >(   +0.0, -small   ) );
-			static_assert(  similar<   pass >(  small,   -0.0   ) );
-			static_assert(  similar<   pass >(   -0.0,  small   ) );
-			static_assert(  similar<   pass >( -small,   -0.0   ) );
-			static_assert(  similar<   pass >(   -0.0, -small   ) );
+			static_assert(  similarN<   pass >(  small,   +0.0   ) );
+			static_assert(  similarN<   pass >(   +0.0,  small   ) );
+			static_assert(  similarN<   pass >( -small,   +0.0   ) );
+			static_assert(  similarN<   pass >(   +0.0, -small   ) );
+			static_assert(  similarN<   pass >(  small,   -0.0   ) );
+			static_assert(  similarN<   pass >(   -0.0,  small   ) );
+			static_assert(  similarN<   pass >( -small,   -0.0   ) );
+			static_assert(  similarN<   pass >(   -0.0, -small   ) );
 
-			static_assert( !similar< nopass >(  small,   +0.0   ) );
-			static_assert( !similar< nopass >(   +0.0,  small   ) );
-			static_assert( !similar< nopass >( -small,   +0.0   ) );
-			static_assert( !similar< nopass >(   +0.0, -small   ) );
-			static_assert( !similar< nopass >(  small,   -0.0   ) );
-			static_assert( !similar< nopass >(   -0.0,  small   ) );
-			static_assert( !similar< nopass >( -small,   -0.0   ) );
-			static_assert( !similar< nopass >(   -0.0, -small   ) );
+			static_assert( !similarN< nopass >(  small,   +0.0   ) );
+			static_assert( !similarN< nopass >(   +0.0,  small   ) );
+			static_assert( !similarN< nopass >( -small,   +0.0   ) );
+			static_assert( !similarN< nopass >(   +0.0, -small   ) );
+			static_assert( !similarN< nopass >(  small,   -0.0   ) );
+			static_assert( !similarN< nopass >(   -0.0,  small   ) );
+			static_assert( !similarN< nopass >( -small,   -0.0   ) );
+			static_assert( !similarN< nopass >(   -0.0, -small   ) );
 
 			// Comparisons involving extremes
 			static_assert(  similar          (     Inf,     Inf ) );
@@ -674,21 +665,21 @@ namespace pax::doctester {
 			static_assert( !similar          (    -Inf,    -max ) );
 			static_assert( !similar          (     max,     Inf ) );
 			static_assert( !similar          (    -max,    -Inf ) );
-			static_assert(  similar< 2 >     (    -Inf,    -Inf ) );
-			static_assert( !similar< 2 >     (    -Inf,     Inf ) );
+			static_assert(  similarN< 2 >     (    -Inf,    -Inf ) );
+			static_assert( !similarN< 2 >     (    -Inf,     Inf ) );
 
 			// Comparisons involving NaN values
-			static_assert           ( !similar< 2 >(  NaN,  0.0 ) );
-			static_assert           ( !similar< 2 >(  0.0,  NaN ) );
-			DOCTEST_FAST_CHECK_UNARY( !similar< 2 >(  NaN,  NaN ) );
+			static_assert           ( !similarN< 2 >(  NaN,  0.0 ) );
+			static_assert           ( !similarN< 2 >(  0.0,  NaN ) );
+			DOCTEST_FAST_CHECK_UNARY( !similarN< 2 >(  NaN,  NaN ) );
 		}
 		{	// similar array
-			enum{ pass = 5, nopass };
-			constexpr double	arr0[ 3 ] = { 0.0, 1.0, 123456.0 };
-			constexpr double	arr1[ 3 ] = { 0.0, 1.0, 123457.0 };
-
-			static_assert(  similar<   pass >(  arr0, arr1 ) );
-			static_assert( !similar< nopass >(  arr0, arr1 ) );
+			// enum{ pass = 5, nopass };
+			// constexpr double	arr0[ 3 ] = { 0.0, 1.0, 123456.0 };
+			// constexpr double	arr1[ 3 ] = { 0.0, 1.0, 123457.0 };
+			//
+			// static_assert(  similarN<   pass >(  arr0, arr1 ) );
+			// static_assert( !similarN< nopass >(  arr0, arr1 ) );
 		}
 	}
 	

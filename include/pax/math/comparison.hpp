@@ -1,22 +1,19 @@
-//	Copyright (c) 2014-2016, Peder Axensten, all rights reserved.
+//	Copyright (c) 2014-2027, Peder Axensten, all rights reserved.
 //	Contact: peder ( at ) axensten.se
 
-
 #pragma once
-
 #include <pax/concepts.hpp>		// traits:: stuff.
-#include <cmath>
 #include <utility>				// std::forward
-#include <type_traits>			// std::is_invocable_r_v, std::is_arithmetic_v
+#include <cmath>				// std::isfinite, std::isnan, ...
 
 
 // For unit tests
-#define PAX_FAST_CHECK_ABOUT_ZERO( __about_zero__, __digits__ )	\
-	DOCTEST_FAST_CHECK_UNARY( pax::about_zero_test<  __digits__  >( std::cerr, ( __about_zero__ ) ) )
-
-// For unit tests
-#define PAX_FAST_CHECK_SIMILAR( __first__, __second__, __digits__ )	\
-	DOCTEST_FAST_CHECK_UNARY( pax::similar_test<  __digits__  >( std::cerr, ( __first__ ), ( __second__ ) ) )
+#define PAX_CHECK_ABOUT_ZERO( __x__ )			DOCTEST_FAST_CHECK_EQ( pax::about_zero, __x__ )
+#define PAX_CHECK_ABOUT_ZERO_FAIL( __x__ )		DOCTEST_FAST_CHECK_NE( pax::about_zero, __x__ )
+#define PAX_CHECK_SIMILAR( __1__, __2__ )		DOCTEST_CHECK_MESSAGE( pax::similar( __1__, __2__ ), \
+	"Not similar: ", __1__, " and ", __2__, "" )
+#define PAX_CHECK_SIMILAR_FAIL( __1__, __2__ )	DOCTEST_CHECK_MESSAGE(!pax::similar( __1__, __2__ ), \
+	"Are similar: ", __1__, " and ", __2__, "" )
 
 
 namespace pax {
@@ -309,10 +306,7 @@ namespace pax {
 		constexpr friend T get( const Minmax & mm_ )	noexcept		{	return mm_.m_values[ I ];				}
 	};
 
-
-
 	template< typename T > struct Serialize;
-
 	template< typename T >
 	struct Serialize< Minmax< T > > {
 		template< typename J >
@@ -326,122 +320,47 @@ namespace pax {
 	};
 
 
+	template< typename T, unsigned Digits = -1u > constexpr T Delta	  = T{};
+	template< std::floating_point F, unsigned Digits = -1u >
+	constexpr F Delta< F, Digits >									  = F{ 0.1 } * Delta< F, Digits - 1 >;
+	template< std::floating_point F > constexpr F Delta< F,  0u >	  = F{ 1 };
+	template< std::floating_point F > constexpr F Delta< F, -1u >	  = 100*std::numeric_limits< F >::epsilon();
 
-
-	template< typename T0, typename T1=T0 >
-	static constexpr const unsigned default_digits = ( default_digits< T0 > < default_digits< T1 > )
-		? ( std::is_integral_v< T0 > ? default_digits< T1 > : default_digits< T0 > )
-		: ( std::is_integral_v< T1 > ? default_digits< T0 > : default_digits< T1 > );
-
-	template< typename T >
-	static constexpr const unsigned default_digits< T, T > 
-		= std::is_integral_v< T > ? 0 : std::numeric_limits< T >::digits10 - 2;
-
-
-	template< unsigned Digits >
-	class Similar {
-		static constexpr double m_delta() noexcept {
-			double										result = 1;
-			if constexpr( Digits > 0 )
-				for( unsigned i=0; i<Digits; ++i )		result*= 10;
-			return 1/result;
-		}
-
-		static constexpr const double delta{ m_delta() };
-
+	/// The special floating point case uses a small interval within wich it is equality.
+	template< unsigned Digits = -1u >
+	class About {
 		template< typename T >
-		static constexpr bool m_comp( const T t0_, const T t1_ )noexcept {
-			return abs_diff( t0_, t1_ ) < ( abs( t0_ ) + abs( t1_ ) )*delta;
-		}
+		static constexpr auto abs_( T t )				  noexcept	{	return ( t >= T{} ) ? t : -t;				}
+
+		template< typename T, T delta >
+		static constexpr bool comp( T t, T t_ )			  noexcept	{
+							return ( ( t >= t_ ) ? t-t_ : t_-t ) < ( abs_( t ) + abs_( t_ ) )*delta;				}
 
 	public:
 		template< typename T >
-		static constexpr bool comp( const T t_ )				noexcept {
-			if constexpr( std::is_integral_v< T > )		return !t_;
-			else										return abs( t_ ) < delta;
+		constexpr bool operator==( const T t )		const noexcept	{
+			if constexpr( std::is_integral_v< T > )	return !t;
+			else									return abs_( t ) <= Delta< T, Digits >;
 		}
 
-		template< typename T0, typename T1 >
-		static constexpr bool comp( const T0 t0_, const T1 t1_ ) noexcept {
-			using T = std::common_type_t< T0, T1 >;
-			if constexpr( std::is_integral_v< T > )		return eq( t0_, t1_ );
-			else										return eq( t0_, t1_ ) || ( t0_	
-				? ( t1_ ? m_comp< T >( t0_, t1_ ) : comp( t0_ ) )
-				: ( t1_ ? comp( t1_ )			  : true      ) );
+		template< typename T, typename T_ >
+		constexpr bool operator()( T t, T_ t_ )		const noexcept	{
+			using TT = std::common_type_t< T, T_ >;
+			static constexpr auto d = ( Digits != -1u ) 			? Delta< TT, Digits > 
+									: ( Delta< T > >= Delta< T_ > ) ? Delta< T > : Delta< T_ >;
+			if constexpr( std::is_integral_v< TT > )
+					return std::cmp_equal( t, t_ );
+			else	return ( t == t_ ) ||	( t	? ( t_ ? comp< TT, d >( t, t_ )	: operator==( t ) )
+												: ( t_ ? operator==( t_ )		: true    		) );
 		}
 	};
 
+	constexpr auto about_zero								= About<>{};
+	constexpr auto similar									= About<>{};
+	template< unsigned Digits >	constexpr auto about_zeroN	= About< Digits >{};
+	template< unsigned Digits >	constexpr auto similarN		= About< Digits >{};
+	
+	template< typename Out, unsigned D >
+	Out & operator<<( Out & out_, About< D > )	{	return out_ << "~0";			}
 
-	/// Check if the argument is close to zero. Specify the number of zero digits with Digits.
-	/**	There are two cases:
-		- The argument is a non-floating point type: returns ( v ).
-		- Otherwise: returns ( abs( v ) <= 10^-Digits ).
-
-		Default value of Digits is N-2, where N is the number of digits the floating point type can represent.
-		@{
-	**/
-	template< unsigned Digits, typename T >
-	requires( std::is_arithmetic_v< T > )
-	constexpr bool about_zero( const T v ) 				noexcept	{
-		return Similar< Digits >::comp( v );
-	}
-
-	template< typename T >
-	requires( std::is_arithmetic_v< T > )
-	constexpr bool about_zero( const T v ) 				noexcept	{
-		return about_zero< default_digits< T > >( v );
-	}
-
- 	template< unsigned Digits, std::ranges::contiguous_range U >
-	constexpr bool about_zero( const U & u_ ) 			noexcept	{
-		for( const auto x_ : u_ ) 
-			if( !about_zero< Digits >( x_ ) )			return false;
-		return true;
-	}
-
- 	template< std::ranges::contiguous_range U >
-	constexpr bool about_zero( const U & u_ ) noexcept	{
-		return about_zero< default_digits< traits::value_type_t< U > > >( u_ );
-	}
-	// @}
-
-
-	/// Check if the arguments are similar. Specify the number of same digits with Digits.
-	/**	There are four cases:
-		- Both argument are non-floating point type: returns ( t0_ == t1_ ).
-		- Both arguments are zero: returns true.
-		- One argument is zero: returns similar( the-other-argument ).
-		- Neither argument is zero: returns ( abs( t0_-t1_ ) <= 10^-Digits*( abs(t0_) + abs(t1_) )/2 ).
-
-		Default value of Digits is N-2, where N is the smallest number of digits the either floating
-		point type can represent.
-		@{
-	**/
-	template< unsigned Digits, typename T0, typename T1 >
-	requires( std::is_arithmetic_v< T0 > && std::is_arithmetic_v< T1 > )
-	constexpr bool similar( const T0 t0_, const T1 t1_ ) noexcept {
-		return Similar< Digits >::comp( t0_, t1_ );
-	}
-
-	template< typename T0, typename T1 >
-	requires( std::is_arithmetic_v< T0 > && std::is_arithmetic_v< T1 > )
-	constexpr bool similar( const T0 t0_, const T1 t1_ ) noexcept {
-		return similar< default_digits< T0, T1 > >( t0_, t1_ );
-	}
-
- 	template< unsigned Digits, std::ranges::contiguous_range U0, std::ranges::contiguous_range U1 >
-	constexpr bool similar( const U0 & u0_, const U1 & u1_ ) noexcept {
-		using std::begin, std::end;
-		if( end( u0_ ) - begin( u0_ ) != end( u1_ ) - begin( u1_ ) )	return false;
-		auto itr1 = begin( u1_ );
-		for( auto itr0 = begin( u0_ ); itr0 < end( u0_ ); ++itr0, ++itr1 ) 
-			if( !similar< Digits >( *itr0, *itr1 ) )					return false;
-		return true;
-	}
-
- 	template< std::ranges::contiguous_range U0, std::ranges::contiguous_range U1 >
-	constexpr bool similar( const U0 & u0_, const U1 & u1_ ) noexcept	{
-		return similar< default_digits< traits::value_type_t< U0 >, traits::value_type_t< U1 > > >( u0_, u1_ );
-	}
-	// @}
 }	// namespace pax
