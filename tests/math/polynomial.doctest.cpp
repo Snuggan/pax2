@@ -48,6 +48,7 @@ namespace pax::test {
 	static constexpr auto odd7  = odd6 * even3;
 	static constexpr auto even8 = odd4 *  odd6;
 
+
 	DOCTEST_TEST_CASE( "polynomial output" ) {
 		DOCTEST_FAST_CHECK_EQ( 0, 0
 			+	!check_output( pax::polynull<>,							"0" )
@@ -351,14 +352,16 @@ namespace pax::test {
 	DOCTEST_TEST_CASE( "polynomial gcd" ) {
 		// const auto p0 = prat*polynomial( Rational( 1 ), Rational( 10 ), Rational( 5 ) );
 		// const auto p1 = prat*polynomial( Rational( 4 ), Rational(  8 ) );
-		// std::cerr << "##########################################################\n";
-		// DOCTEST_FAST_CHECK_EQ( gcd( p0, prat ), prat );
-		// std::cerr << "##########################################################\n";
+		// std::cerr << p0 / p1  << " (p0/p1)\n";
+		// std::cerr << p0 % p1  << " (p0%p1)\n";
 		// std::cerr << p0 << " (p0)\n";
 		// std::cerr << p1 << " (p1)\n";
-		// const auto g  = gcd( p0, p1 );
+		// std::cerr << "##########################################################\n";
+		// // DOCTEST_FAST_CHECK_EQ( gcd( p0, prat ), prat );
+		// std::cerr << "##########################################################\n";
 		// std::cerr << p0 / prat  << " (p0/p)\n";
 		// std::cerr << p1 / prat  << " (p1/p)\n";
+		// const auto g  = gcd( p0, p1 );
 		// std::cerr << p0 / g     << " (p0/g)\n";
 		// std::cerr << p1 / g     << " (p1/g)\n";
 		// DOCTEST_FAST_CHECK_EQ( g, prat );

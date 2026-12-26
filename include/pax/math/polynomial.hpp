@@ -31,7 +31,7 @@ namespace pax {
 			a =  d;
 			c == d;		c != d;		c <  d;		c <= d;		c >= d;		c >  d;
 			++a;		--a;		a++;		a--;
-			c +  d;		c -	 d;		c *  d;		c /  d;		+c;			-c;
+			c +  d;		c -	 d;		c *  d;		c /  d;		-c;
 			a += d;		a -= d;		a *= d;		a /= d;		a += i;		a -= i;		a *= i;		a /= i;
 			i +  d;		i -	 d;		i *  d;		i /  d;		c +  i;		c -	 i;		c *  i;		c /  i;
 		};
@@ -107,7 +107,7 @@ namespace pax {
 			const std::type_identity_t< F >	x_
 		) noexcept {
 			std::decay_t< F >		res;
-			const auto xx		= every_2nd_coeff ? x_*x_ : x_;	// Optimisation when enery 2nd coeff is zero.
+			const auto xx		= every_2nd_coeff ? x_*x_ : x_;		// Optimisation when enery 2nd coeff is zero.
 			if 		constexpr( N <= 0+odd_coeffs_only )	return {};
 			else if constexpr( N != std::dynamic_extent ) {
 				static constexpr auto NN = N - ( every_2nd_coeff && ( ( N & 1u ) == odd_coeffs_only ) );
@@ -238,7 +238,7 @@ namespace pax {
 
 		/// Add a scalar to all coefficients of this polynomial.
 		constexpr auto & operator+=( const F x_ )											noexcept		{
-			for( auto & x : *this )					x += x_;
+			for( auto & x : *this )			x += x_;
 			return *this;
 		}
 
@@ -249,7 +249,7 @@ namespace pax {
 
 		/// Add a scalar to all coefficients of a [copy of this] polynomial.
 		[[nodiscard]] friend constexpr auto operator+(
-			const std::type_identity_t< F >			x_,
+			const std::type_identity_t< F >		x_,
 			const Polynomial					& p_
 		) noexcept {	return p_ + x_;				}
 
@@ -382,7 +382,25 @@ namespace pax {
 		template< typename Algo_, poly::algebraic F_, std::size_t N_divisor >
 			requires( ( ( N >= N_divisor ) || ( N_divisor == std::dynamic_extent ) ) && ( N_divisor > 0 ) )
 		[[nodiscard]] constexpr auto operator%( const Polynomial< Algo_, F_, N_divisor > & divisor ) const noexcept {
-			return divide( divisor ).remainder;
+			// return divide( divisor ).remainder;
+
+			const std::size_t deg				  = degree();
+			const std::size_t deg_div			  = divisor.degree();
+
+			using type	= typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type;
+			Polynomial< typename type::algorithm, typename type::value_type >	res{};
+			if( deg_div == 0 || deg <= deg_div )	return res;
+			res.assign( this->begin(), this->begin() + deg + !this->empty() );
+
+			const auto leading					  = divisor[ deg_div ];
+			while( res.size() >= deg_div+1 ) {
+				const std::size_t shift			  = res.size() - ( deg_div+1 );
+				const auto factor				  = res.back()/leading;
+				for( std::size_t j{}; j<=deg_div; ++j )
+					res[ shift + j ]			 -= factor*divisor[ j ];
+				while( !res.empty() && !res.back() ) res.pop_back();
+			}
+			return res;
 		}
 
 		/// Calculates both quotidient and remainder of a division of a [copy of this] polynomial by another polynomial.
@@ -518,12 +536,15 @@ namespace pax {
 		const Polynomial< Algo0, F, N0 >  & p0_,
 		const Polynomial< Algo1, F, N1 >  & p1_
 	) noexcept {
-		if( p0_.degree() < p1_.degree() )	return gcd( p1_, p0_ );
-		Polynomial< horner_default, F >		p0{}, p1{};	
-		p0.assign( p0_.begin(), p0_.begin() + p0_.degree() + !p0_.empty() );
-		p1.assign( p1_.begin(), p1_.begin() + p1_.degree() + !p1_.empty() );
+		const std::size_t 	sz0{ p0_.degree() + !p0_.empty() }, 
+							sz1{ p1_.degree() + !p1_.empty() };
+		if( sz0 < sz1 )		return gcd( p1_, p0_ );
 
-		while( p1.degree() ) {				// While b is not zero...
+		Polynomial< horner_default, F >		p0{}, p1{};	
+		p0.assign( p0_.begin(), p0_.begin() + sz0 );
+		p1.assign( p1_.begin(), p1_.begin() + sz1 );
+
+		while( p1.size() ) {
 			auto r		  = p0 % p1;
 			std::cerr << r << " (r)\n";
 			p0			  = std::move( p1 );
