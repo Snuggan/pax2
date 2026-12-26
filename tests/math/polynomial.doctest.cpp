@@ -424,121 +424,168 @@ namespace pax::poly::test {
 		static_assert( !abel< 6 >( 1 ).every_2nd_coeff );
 		static_assert( abel< 6 >( 2 ) == polynomial( 0.0, -248832, 103680, -17280, 1440, -60, 1 ) );
 		static_assert( abel< 6 >( 2 )( 1 ) == -161051 );
+		static_assert( abel< 6, Rational >( 2 )( 1 ) == -161051 );
 	}
 	DOCTEST_TEST_CASE( "polynomial bernoulli" ) {
 		static_assert( !bernoulli< 6 >.every_2nd_coeff );
-		static_assert(  bernoulli< 6 >		== polynomial( 1.0/42, 0, -1.0/2, 0, 5.0/2, -3, 1 ) );
-		static_assert(  bernoulli< 6 >( 1 )	== 1.0/42 );
+		static_assert(  bernoulli< 6, Rational >		== polynomial( 1.0/42, 0, -1.0/2, 0, 5.0/2, -3, 1 ) );
+		static_assert(  bernoulli< 6, Rational >( 1 )	== 1.0/42 );
+		static_assert(  bernoulli< 6, Rational >.template cast< double >()
+							== polynomial( 1.0/42, 0, -1.0/2, 0, 5.0/2, -3, 1 ) );
+		static_assert(  bernoulli< 6, Rational >.template cast< double >()( 1 )	== 1.0/42 );
 	}
 	DOCTEST_TEST_CASE( "polynomial bessel" ) {
 		static_assert( !bessel< 5 >.every_2nd_coeff );
-		static_assert(  bessel< 5 >				== polynomial(   1.0,  15, 105, 420, 945, 945 ) );
-		static_assert(  bessel< 5 >( 1 )			==   1.0 +  15 + 105 + 420 + 945 + 945 );
+		static_assert(  bessel< 5 >					== polynomial(   1.0,  15, 105, 420, 945, 945 ) );
+		static_assert(  bessel< 5 >( 1 )			== 1 +  15 + 105 + 420 + 945 + 945 );
+		static_assert(  bessel< 5, Rational >( 1 )	== 1 +  15 + 105 + 420 + 945 + 945 );
 
 		static_assert( !bessel_reversed< 5 >.every_2nd_coeff );
 		static_assert(  bessel_reversed< 5 >		== polynomial( 945.0, 945, 420, 105,  15,   1 ) );
-		static_assert(  bessel_reversed< 5 >( 1 )	== 945.0 + 945 + 420 + 105 +  15 +   1 );
+		static_assert(  bessel_reversed< 5 >( 1 )	== 945 + 945 + 420 + 105 +  15 +   1 );
+		static_assert(  bessel_reversed< 5, Rational >( 1 )	== 945 + 945 + 420 + 105 +  15 +   1 );
 	}
 	DOCTEST_TEST_CASE( "polynomial chebyshev" ) {
 		static_assert( chebyshev1< 6 >.every_2nd_coeff );
 		static_assert( chebyshev1< 6 > == polynomial( -1.0,  0, 18,  0, -48,    0, 32      ) );
-		static_assert( chebyshev1< 6 >( 1 ) == -1.0 +  0 + 18 +  0 + -48 +    0 + 32       );
+		static_assert( chebyshev1< 6 >( 1 ) == -1 +  0 + 18 +  0 + -48 +    0 + 32       );
+		static_assert( chebyshev1< 6, Rational >( 1 ) == -1 +  0 + 18 +  0 + -48 +    0 + 32       );
 
 		static_assert( chebyshev1< 7 >.every_2nd_coeff );
 		static_assert( chebyshev1< 7 > == polynomial(  0.0, -7,  0, 56,   0, -112,  0, 64  ) );
-		static_assert( chebyshev1< 7 >( 1 ) ==  0.0 + -7 +  0 + 56 +   0 + -112 +  0 +  64 );
+		static_assert( chebyshev1< 7 >( 1 ) ==  0 + -7 +  0 + 56 +   0 + -112 +  0 +  64 );
+		static_assert( chebyshev1< 7, Rational >( 1 ) ==  0 + -7 +  0 + 56 +   0 + -112 +  0 +  64 );
 
 		static_assert( chebyshev2< 6 >.every_2nd_coeff );
 		static_assert( chebyshev2< 6 > == polynomial( -1.0,  0, 24,  0, -80,    0, 64      ) );
-		static_assert( chebyshev2< 6 >( 1 ) == -1.0 +  0 + 24 +  0 + -80 +    0 + 64       );
+		static_assert( chebyshev2< 6 >( 1 ) == -1 +  0 + 24 +  0 + -80 +    0 + 64       );
+		static_assert( chebyshev2< 6, Rational >( 1 ) == -1 +  0 + 24 +  0 + -80 +    0 + 64       );
 
 		static_assert( chebyshev2< 7 >.every_2nd_coeff );
 		static_assert( chebyshev2< 7 > == polynomial(  0.0, -8,  0, 80,   0, -192,  0, 128 ) );
-		static_assert( chebyshev2< 7 >( 1 ) ==  0.0 + -8 +  0 + 80 +   0 + -192 +  0 + 128 );
+		static_assert( chebyshev2< 7 >( 1 ) ==  0 + -8 +  0 + 80 +   0 + -192 +  0 + 128 );
+		static_assert( chebyshev2< 7, Rational >( 1 ) ==  0 + -8 +  0 + 80 +   0 + -192 +  0 + 128 );
 	}
 	DOCTEST_TEST_CASE( "polynomial dickson1" ) {
 		constexpr double a = 1;
+		constexpr Rational one{ 1 };
 
 		static_assert( dickson1< 4 >( a ).every_2nd_coeff );
 		static_assert( dickson1< 4 >( a ) == polynomial( 2*a*a, 0, -4*a, 0, 1 ) );
 		static_assert( dickson1< 4 >( a )( 1 ) == 2*a*a + 0 + -4*a + 0 + 1 );
+		static_assert( dickson1< 4 >( one )( 1 ) == 2*a*a + 0 + -4*a + 0 + 1 );
 
 		static_assert( dickson1< 5 >( a ).every_2nd_coeff );
 		static_assert( dickson1< 5 >( a ) == polynomial( 0, 5*a*a, 0, -5*a, 0, 1 ) );
 		static_assert( dickson1< 5 >( a )( 1 ) == 0 + 5*a*a + 0 + -5*a + 0 + 1 );
+		static_assert( dickson1< 5 >( one )( 1 ) == 0 + 5*a*a + 0 + -5*a + 0 + 1 );
 
 		static_assert( dickson2< 3 >( a ).every_2nd_coeff );
 		static_assert( dickson2< 3 >( a ) == polynomial( 0, -2*a, 0, 1 ) );
 		static_assert( dickson2< 3 >( a )( 1 ) == 0 + -2*a + 0 + 1 );
+		static_assert( dickson2< 3 >( one )( 1 ) == 0 + -2*a + 0 + 1 );
 
 		static_assert( dickson2< 4 >( a ).every_2nd_coeff );
 		static_assert( dickson2< 4 >( a ) == polynomial( a*a, 0, -3.0*a, 0, 1 ) );
 		static_assert( dickson2< 4 >( a )( 1 ) == a*a + 0 + -3.0*a + 0 + 1 );
+		static_assert( dickson2< 4 >( one )( 1 ) == a*a + 0 + -3.0*a + 0 + 1 );
 	} 
 	DOCTEST_TEST_CASE( "polynomial dickson2" ) {
 		constexpr double a = 2;
+		constexpr Rational two{ 2 };
 
 		static_assert( dickson1< 4 >( a ).every_2nd_coeff );
 		static_assert( dickson1< 4 >( a ) == polynomial( 2*a*a, 0, -4*a, 0, 1 ) );
 		static_assert( dickson1< 4 >( a )( 1 ) == 2*a*a + 0 + -4*a + 0 + 1 );
+		static_assert( dickson1< 4 >( two )( 1 ) == 2*a*a + 0 + -4*a + 0 + 1 );
 
 		static_assert( dickson1< 5 >( a ).every_2nd_coeff );
 		static_assert( dickson1< 5 >( a ) == polynomial( 0, 5*a*a, 0, -5*a, 0, 1 ) );
 		static_assert( dickson1< 5 >( a )( 1 ) == 0 + 5*a*a + 0 + -5*a + 0 + 1 );
+		static_assert( dickson1< 5 >( two )( 1 ) == 0 + 5*a*a + 0 + -5*a + 0 + 1 );
 
 		static_assert( dickson2< 3 >( a ).every_2nd_coeff );
 		static_assert( dickson2< 3 >( a ) == polynomial( 0, -2*a, 0, 1 ) );
 		static_assert( dickson2< 3 >( a )( 1 ) == 0 + -2*a + 0 + 1 );
+		static_assert( dickson2< 3 >( two )( 1 ) == 0 + -2*a + 0 + 1 );
 
 		static_assert( dickson2< 4 >( a ).every_2nd_coeff );
 		static_assert( dickson2< 4 >( a ) == polynomial( a*a, 0, -3.0*a, 0, 1 ) );
 		static_assert( dickson2< 4 >( a )( 1 ) == a*a + 0 + -3.0*a + 0 + 1 );
+		static_assert( dickson2< 4 >( two )( 1 ) == a*a + 0 + -3.0*a + 0 + 1 );
 	}
 	DOCTEST_TEST_CASE( "polynomial euler" ) {
 		static_assert( !euler< 6 >.every_2nd_coeff );
-		static_assert(  euler< 6 >			== polynomial( 0, -3, 0, 5, 0, -3, 1 ) );
-		static_assert(  euler< 6 >(  1 )	== 0 );
-		static_assert(  euler< 6 >( -1 )	== 2 );
+		static_assert(  euler< 6, Rational >		== polynomial( 0, -3, 0, 5, 0, -3, 1 ) );
+		static_assert(  euler< 6, Rational >(  1 )	== 0 );
+		static_assert(  euler< 6, Rational >( -1 )	== 2 );
 	}
 	DOCTEST_TEST_CASE( "polynomial fibonacci" ) {
 		static_assert( fibonacci< 5 >.every_2nd_coeff );
 		static_assert( fibonacci< 5 > == polynomial( 1.0, 0, 3, 0, 1 ) );
 		static_assert( fibonacci< 5 >( 1 ) == 1 + 0 + 3 + 0 + 1     );
+		static_assert( fibonacci< 5, Rational >( 1 ) == 1 + 0 + 3 + 0 + 1     );
 
 		static_assert( fibonacci< 6 >.every_2nd_coeff );
 		static_assert( fibonacci< 6 > == polynomial( 0.0, 3, 0, 4, 0, 1 ) );
 		static_assert( fibonacci< 6 >( 1 ) == 0 + 3 + 0 + 4 + 0 + 1 );
+		static_assert( fibonacci< 6, Rational >( 1 ) == 0 + 3 + 0 + 4 + 0 + 1 );
 	}
 	DOCTEST_TEST_CASE( "polynomial hermite" ) {
 		static_assert( hermite1< 5 >.every_2nd_coeff );
 		static_assert( hermite1< 5 > == polynomial(    0.0,  15,   0,  -10,    0,  1     ) );
 		static_assert( hermite1< 5 >( 1 ) ==    0.0 +  15 +   0 +  -10 +    0 +  1     );
+		static_assert( hermite1< 5, Rational >( 1 ) ==    0.0 +  15 +   0 +  -10 +    0 +  1     );
 
 		static_assert( hermite1< 6 >.every_2nd_coeff );
 		static_assert( hermite1< 6 > == polynomial(  -15.0,   0,  45,    0,  -15,  0,  1 ) );
 		static_assert( hermite1< 6 >( 1 ) ==  -15.0 +   0 +  45 +    0 +  -15 +  0 +  1 );
+		static_assert( hermite1< 6, Rational >( 1 ) ==  -15.0 +   0 +  45 +    0 +  -15 +  0 +  1 );
 
 		static_assert( hermite2< 5 >.every_2nd_coeff );
 		static_assert( hermite2< 5 > == polynomial(    0.0, 120,   0, -160,    0, 32     ) );
 		static_assert( hermite2< 5 >( 1 ) ==    0.0 + 120 +   0 + -160 +    0 + 32     );
+		static_assert( hermite2< 5, Rational >( 1 ) ==    0.0 + 120 +   0 + -160 +    0 + 32     );
 
 		static_assert( hermite2< 6 >.every_2nd_coeff );
 		static_assert( hermite2< 6 > == polynomial( -120.0,   0, 720,    0, -480,  0, 64 ) );
 		static_assert( hermite2< 6 >( 1 ) == -120.0 +   0 + 720 +    0 + -480 +  0 + 64 );
+		static_assert( hermite2< 6, Rational >( 1 ) == -120.0 +   0 + 720 +    0 + -480 +  0 + 64 );
 	}
-	DOCTEST_TEST_CASE( "polynomial jacobi_one" ) {
-		constexpr double a  = 2;
-		constexpr double b  = 3;
-		constexpr double c1 = (a+2)*(a+b+3)*0.5;
-		constexpr double c2 = (a+b+3)*(a+b+4)/8;
-		static_assert( !jacobi< 2 >( a, b ).every_2nd_coeff );
-		static_assert(  jacobi< 2 >( a, b ) == polynomial( (a+1)*(a+2)*0.5 - c1 + c2,  c1 - c2*2,  c2 ) );
-		static_assert(  jacobi< 2 >( a, b )( 1 ) == (a+1)*(a+2)*0.5 - c1 + c2 + c1 - c2*2 + c2 );
+	DOCTEST_TEST_CASE( "polynomial jacobi" ) {
+		{
+			constexpr double a  = 2;
+			constexpr double b  = 3;
+			constexpr double c1 = (a+2)*(a+b+3)*0.5;
+			constexpr double c2 = (a+b+3)*(a+b+4)/8;
+			static_assert( !jacobi< 2 >( a, b ).every_2nd_coeff );
+			static_assert(  jacobi< 2 >( a, b ) == polynomial( (a+1)*(a+2)*0.5 - c1 + c2,  c1 - c2*2,  c2 ) );
+			static_assert(  jacobi< 2 >( a, b )( 1 ) == (a+1)*(a+2)*0.5 - c1 + c2 + c1 - c2*2 + c2 );
+		} {
+			constexpr Rational a  = 2;
+			constexpr Rational b  = 3;
+			constexpr Rational c1 = (a+2)*(a+b+3)  / 2;
+			constexpr Rational c2 = (a+b+3)*(a+b+4)/ 8;
+			static_assert( !jacobi< 2 >( a, b ).every_2nd_coeff );
+			static_assert(  jacobi< 2 >( a, b ) == polynomial( (a+1)*(a+2)/2 - c1 + c2,  c1 - c2*2,  c2 ) );
+			static_assert(  jacobi< 2 >( a, b )( 1 ) == (a+1)*(a+2)/2 - c1 + c2 + c1 - c2*2 + c2 );
+		}
 	}
 	DOCTEST_TEST_CASE( "polynomial laguerre" ) {
+		static constexpr Rational	half{ 1, 2 };
+		static_assert( !laguerre< 5, Rational >.every_2nd_coeff );
+		static_assert(  laguerre< 5, Rational > == laguerre_generalized< 5 >( Rational{} ) );
+		static_assert(  laguerre< 5, Rational >( Rational{ 1 } ) == laguerre_generalized< 5 >( Rational{} )( Rational{ 1 } ) );
+
 		static_assert( !laguerre< 5 >.every_2nd_coeff );
 		static_assert(  laguerre< 5 > == laguerre_generalized< 5 >( 0.0 ) );
 		static_assert(  laguerre< 5 >( 1 ) == laguerre_generalized< 5 >( 0.0 )( 1 ) );
+
+		static_assert( !laguerre_generalized< 5 >( half ).every_2nd_coeff );
+	 	static_assert(  laguerre_generalized< 5 >( half ) == polynomial( 1*mula< 0.5, 1, 5 >, -5*mula< 0.5, 2, 5 >, 
+										  10*mula< 0.5, 3, 5 >,  -10*mula< 0.5, 4, 5 >,   5*mula< 0.5, 5, 5 >, -1 )/120 );
+	 	static_assert( double( -laguerre_generalized< 5 >( half )( 1 ) ) + ( 1*mula< 0.5, 1, 5 > + -5*mula< 0.5, 2, 5 >
+	 									+ 10*mula< 0.5, 3, 5 > + -10*mula< 0.5, 4, 5 > +  5*mula< 0.5, 5, 5 >  -1 )/120 < 1e-15 );
 
 		static_assert( !laguerre_generalized< 5 >( 0.5 ).every_2nd_coeff );
 	 	static_assert(  laguerre_generalized< 5 >( 0.5 ) == polynomial( 1*mula< 0.5, 1, 5 >, -5*mula< 0.5, 2, 5 >, 
@@ -550,37 +597,44 @@ namespace pax::poly::test {
 		static_assert( legendre< 5 >.every_2nd_coeff );
 		static_assert( legendre< 5 > == polynomial(  0.0, 15,   0, -70,    0, 63      )/ 8 );
 		static_assert( legendre< 5 >( 3 ) == 1683 );
+		static_assert( legendre< 5, Rational >( 3 ) == 1683 );
 
 		static_assert( legendre< 6 >.every_2nd_coeff );
 		static_assert( legendre< 6 > == polynomial( -5.0,  0, 105,   0, -315,  0, 231 )/16 );
 		static_assert( legendre< 6 >( 3 ) == 8989 );
+		static_assert( legendre< 6, Rational >( 3 ) == 8989 );
 	}
 	DOCTEST_TEST_CASE( "polynomial lucas" ) {
 		static_assert( lucas< 5 >.every_2nd_coeff );
 		static_assert( lucas< 5 > == polynomial( 0.0, 5, 0, 5, 0, 1 ) );
-		static_assert( lucas< 5 >( 1 ) == 0.0 + 5 + 0 + 5 + 0 + 1 );
+		static_assert( lucas< 5 >( 1 ) == 0 + 5 + 0 + 5 + 0 + 1 );
+		static_assert( lucas< 5, Rational >( 1 ) == 0 + 5 + 0 + 5 + 0 + 1 );
 
 		static_assert( lucas< 6 >.every_2nd_coeff );
 		static_assert( lucas< 6 > == polynomial( 2.0, 0, 9, 0, 6, 0, 1 ) );
-		static_assert( lucas< 6 >( 1 ) == 2.0 + 0 + 9 + 0 + 6 + 0 + 1 );
+		static_assert( lucas< 6 >( 1 ) == 2 + 0 + 9 + 0 + 6 + 0 + 1 );
+		static_assert( lucas< 6, Rational >( 1 ) == 2 + 0 + 9 + 0 + 6 + 0 + 1 );
 	}
 	DOCTEST_TEST_CASE( "polynomial shapiro" ) {
 		static_assert( !shapiro1< 3 >.every_2nd_coeff );
 		static_assert(  shapiro1< 0 > == polynomial( 0.0 ) );
 		static_assert(  shapiro1< 3 > == polynomial( 1.0, 1, 1, -1, 1, 1, -1, 1 ) );
 		static_assert(  shapiro1< 0 >( 1 ) == 0.0 );
-		static_assert(  shapiro1< 3 >( 1 ) == 1.0 + 1 + 1 + -1 + 1 + 1 + -1 + 1 );
+		static_assert(  shapiro1< 3 >( 1 ) == 1 + 1 + 1 + -1 + 1 + 1 + -1 + 1 );
+		static_assert(  shapiro1< 3, Rational >( 1 ) == 1 + 1 + 1 + -1 + 1 + 1 + -1 + 1 );
 
 		static_assert( !shapiro2< 6 >.every_2nd_coeff );
 		static_assert(  shapiro2< 0 > == polynomial( 0.0 ) );
 		static_assert(  shapiro2< 3 > == polynomial( 1.0, 1, 1, -1, -1, -1, 1, -1 ) );
-		static_assert(  shapiro2< 3 >( 1 ) == 1.0 + 1 + 1 + -1 + -1 + -1 + 1 + -1 );
+		static_assert(  shapiro2< 3 >( 1 ) == 1 + 1 + 1 + -1 + -1 + -1 + 1 + -1 );
+		static_assert(  shapiro2< 3, Rational >( 1 ) == 1 + 1 + 1 + -1 + -1 + -1 + 1 + -1 );
 	}
 	DOCTEST_TEST_CASE( "polynomial touchard" ) {
 		static_assert( !touchard< 5 >.every_2nd_coeff );
 		static_assert(  touchard< 0 > == polynull<> );
 		static_assert(  touchard< 5 > == polynomial( 0.0, 1, 15, 25, 10, 1 ) );
-		static_assert(  touchard< 5 >( 1 ) == 0.0 + 1 + 15 + 25 + 10 + 1 );
+		static_assert(  touchard< 5 >( 1 ) == 0 + 1 + 15 + 25 + 10 + 1 );
+		static_assert(  touchard< 5, Rational >( 1 ) == 0 + 1 + 15 + 25 + 10 + 1 );
 	}
 	DOCTEST_TEST_CASE( "polynomial wilkinsons" ) {
 		static_assert( wilkinsons( 1.0 ) == 0.0 );

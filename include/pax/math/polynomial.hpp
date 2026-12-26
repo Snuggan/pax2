@@ -37,7 +37,6 @@ namespace pax {
 		};
 
 		template< typename ... F >	concept floating	= ( std::floating_point < std::decay_t< F > > && ... );
-		template< typename ... A >	concept arithmetic	= ( std::is_arithmetic_v< std::decay_t< A > > && ... );
 		template< typename A >		concept algebraic   = floating< A > || algebraic_< A >;
 
 		
@@ -492,7 +491,7 @@ namespace pax {
 	template< poly::algebraic X = double >
 	constexpr auto polynull  = Polynomial< poly::what_even_coeffs< horner_default >::type, X, 0 >{};
 
-	/// Returns a Polynomial< Algo, ... > of statical size sizeof...( Args ) from a bunch of arithmetic values.
+	/// Returns a Polynomial< Algo, ... > of statical size sizeof...( Args ) from a bunch of algebraic values.
 	template< typename Algo = horner_default, poly::algebraic min_type = float, poly::algebraic... Args >
 	[[nodiscard]] constexpr auto polynomial( Args && ...args_ ) 							noexcept		{
 		static constexpr std::size_t N = sizeof...( Args );
@@ -603,31 +602,31 @@ namespace pax {
 			if constexpr( N == 0 )						return high_one< 0, X >;
 			else {
 				Polynomial< horner_default, X, N+1 >	res{};
-				a									*= N;
-				res[ 1 ]							= 1;
+				a									 *= N;
+				res[ 1 ]							  = 1;
 				for( std::size_t j=2; j<N+1; ++j )
 					for( std::size_t i=j; i>0; --i )
-						res[ i ]					= res[ i - 1 ] - a*res[ i ];
+						res[ i ]					  = res[ i - 1 ] - a*res[ i ];
 				return res;
 			}
 		};
 
-
 		/// Bernoulli polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
-		template< std::size_t N >
-		constexpr auto bernoulli_rat() noexcept {
-			using Prat = Polynomial< horner_default, Rational, N+1 >;
+		/// For accuracy, the default value type is Rational.
+		template< std::size_t N, algebraic X = Rational >
+		constexpr auto Bernoulli() noexcept {
+			using Prat = Polynomial< horner_default, X, N+1 >;
 			if constexpr( N == 0 )						return Prat{{ 1 }};
 			else {
-				constexpr auto 							p0 = bernoulli_rat< N-1 >();
+				constexpr auto 							p0 = Bernoulli< N-1, X >();
 				Prat									p{};
-				for( Rational::value_type k = 1; k <= int( N ); ++k )
+				for( std::size_t k = 1; k <= N; ++k )
 					p[ 0 ] = p[ 0 ] - ( p[ k ] = ( p0[ k-1 ]*N )/k )/( k+1 );
 				return p;
 			}
 		}
-		template< std::size_t N, algebraic X = double >
-		constexpr auto bernoulli	= bernoulli_rat< N >().template cast< X >();
+		template< std::size_t N, algebraic X = Rational >
+		constexpr auto bernoulli	= Bernoulli< N, X >();
 
 		/// Bessel polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
 		template< std::size_t N, algebraic X = double >
@@ -670,24 +669,25 @@ namespace pax {
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto dickson2( const X a ) noexcept {
-			if	constexpr( N == 0 )	return high_one< 0, X >;
+			if	constexpr( N == 0 )		return high_one< 0, X >;
 			else if constexpr( N == 1 )	return high_one< 1, X >;
 			else						return dickson2< N-1, X >( a ).template shift< 1 >() - a*dickson2< N-2, X >( a );
 		}
 
 		/// Euler polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
-		template< std::size_t N >
-		constexpr auto euler_rat() {
-			static constexpr auto		bern = bernoulli_rat< N+1 >();
-			static constexpr auto		pre  = Rational( 2, N+1 );
-			Polynomial< horner_default, Rational, N+1 >	res{};
+		/// For accuracy, the default value type is Rational.
+		template< std::size_t N, algebraic X = Rational >
+		constexpr auto Euler() {
+			static constexpr auto		bern = Bernoulli< N+1, X >();
+			static constexpr auto		pre  = X( 2 )/( N+1 );
+			Polynomial< horner_default, X, N+1 >	res{};
 			static_assert( N < 64, "Not yet implemented for N >= 64." );
 			auto						twos =		pre;
 			for( std::size_t i=N; i>0; i-- )		res[ i ] = bern[ i ]*( pre - ( twos *= 2 ) );
 			return res;
 		}
-		template< std::size_t N, algebraic X = double >
-		constexpr auto euler		= euler_rat< N >().template cast< X >();
+		template< std::size_t N, algebraic X = Rational >
+		constexpr auto euler		= Euler< N, X >();
 
 		/// Fibonacci polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
@@ -712,37 +712,37 @@ namespace pax {
 		template< algebraic X >	constexpr auto hermite2< 1, X > = High_one< 1, X >( 2 );
 
 		/// Jacobi polynomials: https://en.wikipedia.org/wiki/Jacobi_polynomials
-		template< std::size_t N >
-		constexpr auto jacobi_rat( const int alpha, const int beta ) noexcept {
-			if	constexpr( N == 0 )
-				return high_one< 0, Rational >;
-			else if constexpr( N == 1 )	
-				return polynomial< horner_default >( Rational( alpha - beta, 2 ), Rational( 2 + alpha + beta, 2 ) );
-			else {
-				const Rational::value_type	a = N + alpha, b = N + beta, c = a + b;
-				return	(	jacobi_rat< N-1 >( alpha, beta )*( c-1 )
-							*polynomial< horner_default >( Rational( ( alpha-beta )*( c-2*N ) ), Rational( c*( c-2 ) ) )
-							-jacobi_rat< N-2 >( alpha, beta )*2*( a-1 )*( b-1 )*c 
-						)*Rational( 1, 2*( c-2 )*N*( c-N ) );
-			}
-		}
-		template< std::size_t N, algebraic X = double >
+		template< std::size_t N, algebraic X >
 		constexpr auto jacobi( const X alpha, const X beta ) noexcept {
-			return jacobi_rat< N >( alpha, beta ).template cast< X >();
+			if	constexpr( N == 0 )
+				return high_one< 0, X >;
+			else if constexpr( N == 1 )	
+				return polynomial< horner_default >( ( alpha - beta )/2, ( 2 + alpha + beta )/2 );
+			else {
+				const X		a = N + alpha, b = N + beta, c = a + b;
+				return	(	jacobi< N-1 >( alpha, beta )*( c-1 )
+							*polynomial< horner_default >( X( ( alpha-beta )*( c-2*N ) ), X( c*( c-2 ) ) )
+							-jacobi< N-2 >( alpha, beta )*2*( a-1 )*( b-1 )*c 
+						)/( 2*( c-2 )*N*( c-N ) );
+			}
 		}
 
 		/// Generalized Laguerre polynomials: https://en.wikipedia.org/wiki/Laguerre_polynomials
+		/// There is no need for a laguerre_generalized_rat as you can call laguerre_generalized< N >( Rational{} ).
 		template< std::size_t N, algebraic X = double >
 		constexpr auto laguerre_generalized( const X a ) noexcept {
 			if constexpr( N == 0 )		return high_one< 0, X >;
 			else if constexpr( N == 1 )	return polynomial< horner_default, X >( 1 + a, -1 );
 			else {
-				return (  laguerre_generalized< N-1, X >( a ) * polynomial< horner_default, X >( ( N << 1 ) - 1 + a, -1 )
-						- laguerre_generalized< N-2, X >( a ) * ( N - 1 + a ) )/N;
+				return (  laguerre_generalized< N-1, X >( a ) 
+							* polynomial< horner_default, X >( ( N << 1 ) - 1 + a, -1 )
+							- laguerre_generalized< N-2, X >( a ) * ( N - 1 + a ) 
+					   )/N;
 			}
 		}
 
 		/// Laguerre polynomials: https://en.wikipedia.org/wiki/Laguerre_polynomials
+		/// There is no need for a laguerre_rat as the default laguerre< N > is Rational{}.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto laguerre		= laguerre_generalized< N, X >( X{} );
 
@@ -796,7 +796,7 @@ namespace pax {
 		template< std::size_t N, algebraic X >
 		constexpr auto Touchard() {
 			if	constexpr( N == 0 )		return polynull< X >;
-			else if constexpr( N == 1 )		return high_one< 1, X >;
+			else if constexpr( N == 1 )	return high_one< 1, X >;
 			else {
 				constexpr auto temp		= Touchard< N-1, X >();
 				return ( temp + temp.derivate() ).template shift< 1 >();
