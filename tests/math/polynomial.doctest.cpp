@@ -435,6 +435,15 @@ namespace pax::poly::test {
 							== polynomial( 1.0/42, 0, -1.0/2, 0, 5.0/2, -3, 1 ) );
 		static_assert(  bernoulli< 6, Rational >.template cast< double >()( 1 )	== 1.0/42 );
 	}
+	DOCTEST_TEST_CASE( "polynomial bernstein" ) {
+		{
+			static constexpr double beta[]	  = { 1.0, 2.0, 2.0, 3.0 };
+			static_assert( bernstein< 3 >( std::span( beta ) ) == polynomial( 1.0, 3, -3, 2 ) );
+		} {
+			static constexpr Rational beta[]  = { Rational{ 1 }, Rational{ 2 }, Rational{ 2 }, Rational{ 3 } };
+			static_assert( bernstein< 3 >( std::span( beta ) ) == polynomial( 1.0, 3, -3, 2 ) );
+		}
+	}
 	DOCTEST_TEST_CASE( "polynomial bessel" ) {
 		static_assert( !bessel< 5 >.every_2nd_coeff );
 		static_assert(  bessel< 5 >					== polynomial(   1.0,  15, 105, 420, 945, 945 ) );
@@ -533,14 +542,20 @@ namespace pax::poly::test {
 		static_assert( fibonacci< 6, Rational >( 1 ) == 0 + 3 + 0 + 4 + 0 + 1 );
 	}
 	DOCTEST_TEST_CASE( "polynomial Gegenbauer" ) {
-		DOCTEST_FAST_CHECK_UNARY( gegenbauer< 2 >( 0.5 ).every_2nd_coeff );
-		DOCTEST_FAST_CHECK_EQ( gegenbauer< 2 >( 0.5 ), polynomial( -0.5, 0, 1.5 ) );
-		DOCTEST_FAST_CHECK_EQ( gegenbauer< 2 >( 0.5 )( 2.0 ), -0.5 + 1.5*4 );
+		static_assert( gegenbauer< 2 >( 0.5 ).every_2nd_coeff );
+		static_assert( gegenbauer< 2 >( 0.5 ) == polynomial( -0.5, 0, 1.5 ) );
+		static_assert( gegenbauer< 2 >( 0.5 )( 2.0 ) == 5.5 );
 
-		DOCTEST_FAST_CHECK_UNARY( gegenbauer< 3 >( Rational{ 1, 2 } ).every_2nd_coeff );
-		DOCTEST_FAST_CHECK_EQ( gegenbauer< 3 >( Rational{ 1, 2 } ), 
+		static_assert( gegenbauer< 3 >( Rational{ 1, 2 } ).every_2nd_coeff );
+		static_assert( gegenbauer< 3 >( Rational{ 1, 2 } ) == 
 			polynomial( Rational{}, Rational{ -3, 2 }, Rational{}, Rational{ 5, 2 } ) );
-		DOCTEST_FAST_CHECK_EQ( gegenbauer< 3 >( Rational{ 1, 2 } )( Rational{ 2 } ), 17 );
+		static_assert( gegenbauer< 3 >( Rational{ 1, 2 } )( Rational{ 2 } ) == 17 );
+		
+		static_assert( legendre< 6, Rational > == gegenbauer< 6 >( Rational{ 1, 2 } ) );
+		static_assert( legendre< 7, Rational > == gegenbauer< 7 >( Rational{ 1, 2 } ) );
+		
+		static_assert( chebyshev2< 6, Rational > == gegenbauer< 6 >( 1.0 ) );
+		static_assert( chebyshev2< 7, Rational > == gegenbauer< 7 >( 1.0 ) );
 	}
 	DOCTEST_TEST_CASE( "polynomial hermite" ) {
 		static_assert( hermite1< 5 >.every_2nd_coeff );

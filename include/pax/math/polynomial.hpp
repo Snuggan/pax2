@@ -598,6 +598,21 @@ namespace pax {
 		template< std::size_t N, algebraic X = double >
 		constexpr auto high_one		= High_one< N, X >( X( 1 ) );
 
+		/// Gegenbauer polynomials: https://en.wikipedia.org/wiki/Gegenbauer_polynomials
+		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
+		template< std::size_t N, algebraic X = double >
+		constexpr auto gegenbauer( const X alpha ) noexcept {
+			if	constexpr( N == 0 )		return high_one< 0, X >;
+			else if constexpr( N == 1 )	return High_one< 1, X >( 2*alpha );
+			else {
+				const auto v = 2*alpha - 2;
+				return (
+					 gegenbauer< N-1, X >( alpha ).template shift< 1 >() * ( 2*N + v )
+					-gegenbauer< N-2, X >( alpha ) * ( N + v )
+				)/N;
+			}
+		}
+
 		/// Abel polynomials: https://en.wikipedia.org/wiki/Abel_polynomials
 		template< std::size_t N, algebraic X = double >
 		constexpr auto abel( std::size_t a ) {
@@ -630,6 +645,21 @@ namespace pax {
 		template< std::size_t N, algebraic X >
 		constexpr auto bernoulli	= Bernoulli< N, X >();
 
+		/// Bernstein polynomials: https://en.wikipedia.org/wiki/Bernstein_polynomial
+		template< std::size_t N, algebraic X = double >
+		constexpr auto bernstein( const std::span< X, N+1 > beta ) noexcept {
+			Polynomial< horner_default, X, N+1 >	res{};
+			res.front()							  = beta.front();
+			auto diffs							  = polynomial( beta );
+			std::size_t binom					  = 1;
+			for( std::size_t k{}; k<N; ) {
+				for( std::size_t i{}; i<N-k; ++i )	diffs[ i ] = diffs[ i + 1 ] - diffs[ i ];
+				binom							  = ( N - k )*binom/( k + 1 );
+				res[ ++k ]						  = binom * diffs.front();
+			}
+			return res;
+		}
+
 		/// Bessel polynomials: https://en.wikipedia.org/wiki/Bessel_polynomials
 		template< std::size_t N, algebraic X = double >
 		constexpr auto bessel		= ( ( (N<<1) - 1 )*bessel< N-1, X > ).template shift< 1 >() + bessel< N-2, X >;
@@ -653,9 +683,7 @@ namespace pax {
 		/// Chebyshev polynomials of the second kind: https://en.wikipedia.org/wiki/Chebyshev_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
-		constexpr auto chebyshev2	= 2*chebyshev2< N-1, X >.template shift< 1 >() - chebyshev2< N-2, X >;
-		template< algebraic X >	constexpr auto chebyshev2< 0, X > = high_one< 0, X >;
-		template< algebraic X >	constexpr auto chebyshev2< 1, X > = High_one< 1, X >( 2 );
+		constexpr auto chebyshev2	= gegenbauer< N >( X( 1 ) );
 
 		/// Dickson polynomials of the first kind: https://en.wikipedia.org/wiki/Dickson_polynomial
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
@@ -698,21 +726,6 @@ namespace pax {
 		template< algebraic X >	constexpr auto fibonacci< 0, X > = polynull< X >;
 		template< algebraic X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
 		template< algebraic X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
-
-		/// Gegenbauer polynomials: https://en.wikipedia.org/wiki/Gegenbauer_polynomials
-		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, algebraic X = double >
-		constexpr auto gegenbauer( const X alpha ) noexcept {
-			if	constexpr( N == 0 )		return high_one< 0, X >;
-			else if constexpr( N == 1 )	return High_one< 1, X >( 2*alpha );
-			else {
-				const auto v = 2*alpha - 2;
-				return (
-					 gegenbauer< N-1, X >( alpha ).template shift< 1 >() * ( 2*N + v )
-					-gegenbauer< N-2, X >( alpha ) * ( N + v )
-				)/N;
-			}
-		}
 
 		/// Probabilist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
@@ -764,9 +777,7 @@ namespace pax {
 		/// Legendre polynomials: https://en.wikipedia.org/wiki/Legendre_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
-		constexpr auto legendre		= ( ( 2*N-1 )*legendre< N-1, X >.template shift< 1 >() - ( N-1 )*legendre< N-2, X > )/N;
-		template< algebraic X >	constexpr auto legendre< 0, X > = high_one< 0, X >;
-		template< algebraic X >	constexpr auto legendre< 1, X > = high_one< 1, X >;
+		constexpr auto legendre		= gegenbauer< N >( X( 1 )/2 );
 
 		/// Lucas polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
