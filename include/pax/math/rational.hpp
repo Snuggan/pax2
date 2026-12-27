@@ -129,6 +129,11 @@ namespace pax {
 			}
 			return rr;
 		}
+
+		constexpr friend Rat fma( Rat x, Rat y, Rat z )	  noexcept	{
+			x.n *= y.n;			x.d *= y.d;
+			return { x.n*z.d + z.n*x.d, x.d*z.d };
+		}
 	};
 
 	using Rational		  = Rational_base< std::intmax_t >;

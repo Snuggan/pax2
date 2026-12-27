@@ -7,9 +7,9 @@
 // - The template is simple and does not have other constructors than those in the base templates: std::vector for 
 //   N == std::dynamic_extent and std::array otherwise. Use the ´polynomial(...)´ functions instead.
 // - The full functionality of the base templates is available.
-// - This file polynomials-named.hpp implements a number of named polynomials, such as Bessel, Chebyshev, Hermite...
+// - This file also implements a number of named polynomials, such as Bessel, Chebyshev, Hermite...
 //
-//	Copyright (c) 2014-2026, Peder Axensten, all rights reserved.
+//	Copyright (c) 2026-2027, Peder Axensten, all rights reserved.
 //	Contact: peder ( at ) axensten.se
 
 #pragma once
@@ -125,9 +125,9 @@ namespace pax {
 		}
 	};
 
-	using horner_fma	= Horner<  true,  true >;		///< Quick Horner algorithm using fma, if available.
-	using horner_fma_even = Horner<  true, false >;		///< Quicker, use this when odd coeffs may be ignored.
-	using horner_fma_odd  = Horner< false,  true >;		///< Quicker, use this when even coeffs may be ignored.
+	using horner_fma	  = Horner< true,  true  >;		///< Quick Horner algorithm using fma, if available.
+	using horner_fma_even = Horner< true,  false >;		///< Quicker, use this when odd coeffs may be ignored.
+	using horner_fma_odd  = Horner< false, true  >;		///< Quicker, use this when even coeffs may be ignored.
 	using horner_default  = horner_fma;
 
 	namespace poly {
