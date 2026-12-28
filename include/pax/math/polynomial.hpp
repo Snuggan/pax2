@@ -569,20 +569,11 @@ namespace pax {
 	) {	return out_ << std::format( "{}", polynomial( sp_ ) );				}
 
 	namespace poly {
-
-		template< std::size_t N, algebraic X >	constexpr auto shapiro( const int alternative_ );
-		template< std::size_t N, algebraic X >	constexpr auto Touchard();
-
-		/// A polynomial with all coefficients equal to c_.
-		template< std::size_t N, algebraic F = double >
-		struct All_one : Polynomial< horner_default, std::decay_t< F >, N > {
-			constexpr All_one( const F c_ = 1 ) : 
-				Polynomial< horner_default, std::decay_t< F >, N >{}	{	this->fill( c_ );	}
-		};
-
-		/// A polynomial with all coefficients equal to 1.
-		template< std::size_t N, algebraic X = double >
-		constexpr auto all_one		= All_one< N, X >( 1 );
+		template< std::size_t N, algebraic X > constexpr auto Bernoulli() noexcept;
+		template< std::size_t N, algebraic X > constexpr auto Euler() noexcept;
+		template< std::size_t N, algebraic X > constexpr auto gegenbauer( const X alpha ) noexcept;
+		template< std::size_t N, algebraic X > constexpr auto shapiro( const int alternative_ ) noexcept;
+		template< std::size_t N, algebraic X > constexpr auto Touchard() noexcept;
 
 		/// c_*x^N, a polynomial with all coefficients equal to zero, except c_*x^N.
 		template< std::size_t N, algebraic X >
@@ -597,21 +588,6 @@ namespace pax {
 		/// x^N, a polynomial with all coefficients equal to zero, except x^N.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto high_one		= High_one< N, X >( X( 1 ) );
-
-		/// Gegenbauer polynomials: https://en.wikipedia.org/wiki/Gegenbauer_polynomials
-		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
-		template< std::size_t N, algebraic X = double >
-		constexpr auto gegenbauer( const X alpha ) noexcept {
-			if	constexpr( N == 0 )		return high_one< 0, X >;
-			else if constexpr( N == 1 )	return High_one< 1, X >( 2*alpha );
-			else {
-				const auto v = 2*alpha - 2;
-				return (
-					 gegenbauer< N-1, X >( alpha ).template shift< 1 >() * ( 2*N + v )
-					-gegenbauer< N-2, X >( alpha ) * ( N + v )
-				)/N;
-			}
-		}
 
 		/// Abel polynomials: https://en.wikipedia.org/wiki/Abel_polynomials
 		template< std::size_t N, algebraic X = double >
@@ -628,8 +604,22 @@ namespace pax {
 			}
 		};
 
+		/// A polynomial with all coefficients equal to c_.
+		template< std::size_t N, algebraic F = double >
+		struct All_one : Polynomial< horner_default, std::decay_t< F >, N > {
+			constexpr All_one( const F c_ = 1 ) : 
+				Polynomial< horner_default, std::decay_t< F >, N >{}	{	this->fill( c_ );	}
+		};
+
+		/// A polynomial with all coefficients equal to 1.
+		template< std::size_t N, algebraic X = double >
+		constexpr auto all_one		= All_one< N, X >( 1 );
+
 		/// Bernoulli polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
 		/// For accuracy, the recommended value type is Rational, but any floating point type will do.
+		template< std::size_t N, algebraic X >
+		constexpr auto bernoulli	= Bernoulli< N, X >();
+
 		template< std::size_t N, algebraic X >
 		constexpr auto Bernoulli() noexcept {
 			using Prat = Polynomial< horner_default, X, N+1 >;
@@ -642,20 +632,20 @@ namespace pax {
 				return p;
 			}
 		}
-		template< std::size_t N, algebraic X >
-		constexpr auto bernoulli	= Bernoulli< N, X >();
 
 		/// Bernstein polynomials: https://en.wikipedia.org/wiki/Bernstein_polynomial
+		/// The returned Bernstein polynomial has number N-1.
 		template< std::size_t N, algebraic X = double >
-		constexpr auto bernstein( const std::span< X, N+1 > beta ) noexcept {
-			Polynomial< horner_default, X, N+1 >	res{};
-			res.front()							  = beta.front();
-			auto diffs							  = polynomial( beta );
-			std::size_t binom					  = 1;
-			for( std::size_t k{}; k<N; ) {
-				for( std::size_t i{}; i<N-k; ++i )	diffs[ i ] = diffs[ i + 1 ] - diffs[ i ];
-				binom							  = ( N - k )*binom/( k + 1 );
-				res[ ++k ]						  = binom * diffs.front();
+		constexpr auto bernstein( const std::span< X, N > beta ) noexcept {
+			static constexpr auto			N_ = N-1;
+			auto							res = Polynomial< horner_default, std::decay_t< X >, N >{};
+			std::copy_n( beta.rbegin(), N, res.begin() );	// Reverse the order.
+			std::size_t binom			  = 1;
+			for( std::size_t k{}; k<N_; ++k ) {
+				const auto previous		  = binom * res.back();
+				for( auto i=N_; i>k; --i )	res[ i ] = res[ i - 1 ] - res[ i ];
+				res[ k ]				  = previous;
+				binom					  = ( N_ - k )*binom/( k + 1 );
 			}
 			return res;
 		}
@@ -707,7 +697,10 @@ namespace pax {
 		/// Euler polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
 		/// For accuracy, the recommended value type is Rational, but any floating point type will do.
 		template< std::size_t N, algebraic X >
-		constexpr auto Euler() {
+		constexpr auto euler		= Euler< N, X >();
+
+		template< std::size_t N, algebraic X >
+		constexpr auto Euler() noexcept {
 			static constexpr auto		bern = Bernoulli< N+1, X >();
 			static constexpr auto		pre  = X( 2 )/( N+1 );
 			Polynomial< horner_default, X, N+1 >	res{};
@@ -716,8 +709,6 @@ namespace pax {
 			for( std::size_t i=N; i>0; i-- )		res[ i ] = bern[ i ]*( pre - ( twos *= 2 ) );
 			return res;
 		}
-		template< std::size_t N, algebraic X >
-		constexpr auto euler		= Euler< N, X >();
 
 		/// Fibonacci polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
@@ -726,6 +717,21 @@ namespace pax {
 		template< algebraic X >	constexpr auto fibonacci< 0, X > = polynull< X >;
 		template< algebraic X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
 		template< algebraic X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
+
+		/// Gegenbauer polynomials: https://en.wikipedia.org/wiki/Gegenbauer_polynomials
+		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
+		template< std::size_t N, algebraic X >
+		constexpr auto gegenbauer( const X alpha ) noexcept {
+			if	constexpr( N == 0 )		return high_one< 0, X >;
+			else if constexpr( N == 1 )	return High_one< 1, X >( 2*alpha );
+			else {
+				const auto v = 2*alpha - 2;
+				return (
+					 gegenbauer< N-1, X >( alpha ).template shift< 1 >() * ( 2*N + v )
+					-gegenbauer< N-2, X >( alpha ) * ( N + v )
+				)/N;
+			}
+		}
 
 		/// Probabilist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
@@ -795,7 +801,7 @@ namespace pax {
 		constexpr auto shapiro2		= shapiro< N, X >( -1 );
 
 		template< std::size_t N, algebraic X >
-		constexpr auto shapiro( const int alternative_ ) {
+		constexpr auto shapiro( const int alternative_ ) noexcept {
 			constexpr std::size_t 		Sz = std::size_t( 1u ) << N;
 			if	constexpr( N == 0 )	return polynull< X >;
 			else if constexpr( N == 1 )	return polynomial< horner_default, X >( 1, alternative_ );
@@ -820,7 +826,7 @@ namespace pax {
 		constexpr auto touchard		= Touchard< N, X >();
 
 		template< std::size_t N, algebraic X >
-		constexpr auto Touchard() {
+		constexpr auto Touchard() noexcept {
 			if	constexpr( N == 0 )		return polynull< X >;
 			else if constexpr( N == 1 )	return high_one< 1, X >;
 			else {
@@ -839,6 +845,110 @@ namespace pax {
 						 -1'672'280'820.0L,				   53'327'946.0L,				 -1'256'850.0L, 
 								 20'615.0L,						 -210.0L,						  1.0L
 		);
+
+ 		namespace maclaurin {
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Sin() noexcept {
+ 				auto				res	  = Polynomial< what_odd_coeffs< horner_default >::type, X, N+1 >{};
+ 				if constexpr( N > 1 ) {
+ 					res[ 1 ]			  = X( 1 );
+ 					for( std::size_t i=3; i<=N; i+=2 )
+ 						res[ i ]		  = -res[ i-2 ]/( i*( i-1 ) );
+ 				}
+ 				return res;
+ 			}
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Cos() noexcept {
+ 				auto				res	  = Polynomial< what_even_coeffs< horner_default >::type, X, N+1 >{};
+ 				if constexpr( N > 0 ) {
+ 					res.front()			  = X( 1 );
+ 					for( std::size_t i=2; i<=N; i+=2 )
+ 						res[ i ]		  = -res[ i-2 ]/( i*( i-1 ) );
+ 				}
+ 				return res;
+ 			}
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Asin() noexcept {
+ 				auto				res	  = Polynomial< horner_default, X, N+1 >{};
+ 				if constexpr( N > 1 ) {
+ 					res[ 1 ]			  = X( 1 );
+ 					for( std::size_t i=3; i<=N; i+=2 )
+ 						res[ i ]		  = res[ i-2 ]*( i-2 )*( i-2 )/( ( i-1 )*i );
+ 				}
+ 				return res;
+ 			}
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Sinh() noexcept {
+ 				auto				res	  = Polynomial< what_odd_coeffs< horner_default >::type, X, N+1 >{};
+ 				if constexpr( N > 1 ) {
+ 					res[ 1 ]			  = X( 1 );
+ 					for( std::size_t i=3; i<=N; i+=2 )
+ 						res[ i ]		  = res[ i-2 ]/( i*( i-1 ) );
+ 				}
+ 				return res;
+ 			}
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Cosh() noexcept {
+ 				auto				res	  = Polynomial< what_even_coeffs< horner_default >::type, X, N+1 >{};
+ 				if constexpr( N > 0 ) {
+ 					res.front()			  = X( 1 );
+ 					for( std::size_t i=2; i<=N; i+=2 )
+ 						res[ i ]		  = res[ i-2 ]/( i*( i-1 ) );
+ 				}
+ 				return res;
+ 			}
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Ln_1px() noexcept {
+ 				auto				res	  = Polynomial< what_even_coeffs< horner_default >::type, X, N+1 >{};
+ 				if constexpr( N > 1 ) {
+ 					res[ 1 ]			  = X( 1 );
+					bool positive		  = true;
+ 					for( std::size_t i=2; i<=N; ++i )
+ 						res[ i ]		  = X( ( positive = ! positive ) ? 1 : -1 )/i;
+ 				}
+ 				return res;
+ 			}
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Exp() noexcept {
+ 				auto				res	  = Polynomial< what_even_coeffs< horner_default >::type, X, N+1 >{};
+ 				if constexpr( N > 0 ) {
+ 					res[ 0 ]			  = X( 1 );
+ 					for( std::size_t i=1; i<=N; ++i )
+ 						res[ i ]		  = res[ i-1 ]/i;
+ 				}
+ 				return res;
+ 			}
+
+ 			/// McLaurin expansion of sin(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto sin		= Sin< N, X >();
+
+ 			/// McLaurin expansion of cos(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto cos		= Cos< N, X >();
+
+ 			/// McLaurin expansion of asin(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto asin		= Asin< N, X >();
+
+ 			/// McLaurin expansion of sinh(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto sinh		= Sinh< N, X >();
+
+ 			/// McLaurin expansion of cosh(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto cosh		= Cosh< N, X >();
+
+ 			/// McLaurin expansion of ln(1+x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto ln_1px	= Ln_1px< N, X >();
+
+ 			/// McLaurin expansion of ln(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto exp		= Exp< N, X >();
+
+ 		}	// namespace maclaurin
+
 }	}	// namespace pax::poly
 
 namespace std {

@@ -386,6 +386,37 @@ namespace pax::test {
 	}
 }	// namespace pax::test
 
+namespace pax {
+namespace poly::maclaurin {
+	DOCTEST_TEST_CASE( "polynomial maclaurin" ) {
+		static_assert( cos< 6, Rational > == 
+			polynomial( 1, 0, Rational(-1, 2), 0, Rational(1, 24), 0, Rational(-1, 720) ) );
+		static_assert( cos< 6, Rational >( { 1, 2 } ) == Rational{ 40439, 46080 } );
+
+		static_assert( sin< 7, Rational > ==
+			polynomial( 0, 1, 0, Rational(-1, 6), 0, Rational(1, 120), 0, Rational(-1, 5040) ) );
+		static_assert( sin< 7, Rational >( { 1, 2 } ) == Rational{ 309287, 645120 } );
+
+		static_assert( asin< 9, Rational > ==
+			polynomial( 0, 1, 0, Rational(1, 6), 0, Rational(3, 40), 0, Rational(5, 112), 0, Rational(35, 1152) ) );
+		static_assert( asin< 7, Rational >( { 1, 2 } ) == Rational{ 112579, 215040 } );
+
+		static_assert( cosh< 6, Rational > == 
+			polynomial( 1, 0, Rational(1, 2), 0, Rational(1, 24), 0, Rational(1, 720) ) );
+		static_assert( cosh< 6, Rational >( { 1, 2 } ) == Rational{ 51961, 46080 } );
+
+		static_assert( sinh< 7, Rational > ==
+			polynomial( 0, 1, 0, Rational(1, 6), 0, Rational(1, 120), 0, Rational(1, 5040) ) );
+		static_assert( sinh< 7, Rational >( { 1, 2 } ) == Rational{ 336169, 645120 } );
+
+		static_assert( ln_1px< 4, Rational > ==
+			polynomial( 0, 1, Rational(-1, 2), Rational(1, 3), Rational(-1, 4) ) );
+		static_assert( ln_1px< 4, Rational >( { 1, 2 } ) == Rational{ -9, 64 } );
+
+		static_assert( exp< 4, Rational > ==
+			polynomial( 1, 1, Rational(1, 2), Rational(1, 6), Rational(1, 24) ) );
+		static_assert( exp< 4, Rational >( { 1, 2 } ) == Rational{ 433, 384 } );
+	} } }
 namespace pax::poly::test {
 	template< double a, unsigned k, unsigned N >	constexpr double mula = ( a + k )*mula< a, k+1, N >;
 	template< double a, unsigned N >				constexpr double mula< a, N, N > = a + N;
@@ -438,10 +469,10 @@ namespace pax::poly::test {
 	DOCTEST_TEST_CASE( "polynomial bernstein" ) {
 		{
 			static constexpr double beta[]	  = { 1.0, 2.0, 2.0, 3.0 };
-			static_assert( bernstein< 3 >( std::span( beta ) ) == polynomial( 1.0, 3, -3, 2 ) );
+			static_assert( bernstein( std::span( beta ) ) == polynomial( 1.0, 3, -3, 2 ) );
 		} {
 			static constexpr Rational beta[]  = { Rational{ 1 }, Rational{ 2 }, Rational{ 2 }, Rational{ 3 } };
-			static_assert( bernstein< 3 >( std::span( beta ) ) == polynomial( 1.0, 3, -3, 2 ) );
+			static_assert( bernstein( std::span( beta ) ) == polynomial( 1.0, 3, -3, 2 ) );
 		}
 	}
 	DOCTEST_TEST_CASE( "polynomial bessel" ) {
