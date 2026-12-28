@@ -401,6 +401,10 @@ namespace poly::maclaurin {
 			polynomial( 0, 1, 0, Rational(1, 6), 0, Rational(3, 40), 0, Rational(5, 112), 0, Rational(35, 1152) ) );
 		static_assert( asin< 7, Rational >( { 1, 2 } ) == Rational{ 112579, 215040 } );
 
+		static_assert( atan< 9, Rational > ==
+			polynomial( 0, 1, 0, Rational(-1, 3), 0, Rational(1, 5), 0, Rational(-1, 7), 0, Rational(1, 9) ) );
+		static_assert( atan< 7, Rational >( { 1, 2 } ) == Rational{ 6229, 13440 } );
+
 		static_assert( cosh< 6, Rational > == 
 			polynomial( 1, 0, Rational(1, 2), 0, Rational(1, 24), 0, Rational(1, 720) ) );
 		static_assert( cosh< 6, Rational >( { 1, 2 } ) == Rational{ 51961, 46080 } );
@@ -409,6 +413,10 @@ namespace poly::maclaurin {
 			polynomial( 0, 1, 0, Rational(1, 6), 0, Rational(1, 120), 0, Rational(1, 5040) ) );
 		static_assert( sinh< 7, Rational >( { 1, 2 } ) == Rational{ 336169, 645120 } );
 
+		static_assert( atanh< 5, Rational > ==
+		polynomial( 0, 1, 0, Rational(1, 3), 0, Rational(1, 5) ) );
+		static_assert( atanh< 5, Rational >( { 1, 2 } ) == Rational{ 263, 480 } );
+
 		static_assert( ln_1px< 4, Rational > ==
 			polynomial( 0, 1, Rational(-1, 2), Rational(1, 3), Rational(-1, 4) ) );
 		static_assert( ln_1px< 4, Rational >( { 1, 2 } ) == Rational{ -9, 64 } );
@@ -416,6 +424,14 @@ namespace poly::maclaurin {
 		static_assert( exp< 4, Rational > ==
 			polynomial( 1, 1, Rational(1, 2), Rational(1, 6), Rational(1, 24) ) );
 		static_assert( exp< 4, Rational >( { 1, 2 } ) == Rational{ 433, 384 } );
+
+		static_assert( err_sqrtpi< 7, Rational > ==
+			polynomial( 0, 2, 0, Rational(-2, 3), 0, Rational(1, 5), 0, Rational(-1, 21) ) );
+		static_assert( err_sqrtpi< 7, Rational >( { 1, 2 } ) == Rational{ 4133, 4480 } );
+
+		static_assert( one_xN< 5, Rational > ==
+			polynomial( 1, 5, 10, 10, 5, 1 ) );
+		static_assert( one_xN< 5, Rational >( { 1, 2 } ) == Rational{ 243, 32 } );
 	} } }
 namespace pax::poly::test {
 	template< double a, unsigned k, unsigned N >	constexpr double mula = ( a + k )*mula< a, k+1, N >;

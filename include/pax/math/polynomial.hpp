@@ -857,6 +857,11 @@ namespace pax {
  				}
  				return res;
  			}
+
+ 			/// McLaurin expansion of sin(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto sin		= Sin< N, X >();
+
  			template< std::size_t N, algebraic X >
  			constexpr auto Cos() noexcept {
  				auto				res	  = Polynomial< what_even_coeffs< horner_default >::type, X, N+1 >{};
@@ -867,6 +872,11 @@ namespace pax {
  				}
  				return res;
  			}
+
+ 			/// McLaurin expansion of cos(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto cos		= Cos< N, X >();
+
  			template< std::size_t N, algebraic X >
  			constexpr auto Asin() noexcept {
  				auto				res	  = Polynomial< horner_default, X, N+1 >{};
@@ -877,6 +887,24 @@ namespace pax {
  				}
  				return res;
  			}
+
+ 			/// McLaurin expansion of asin(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto asin		= Asin< N, X >();
+
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Atan() noexcept {
+ 				auto				res	  = Polynomial< what_odd_coeffs< horner_default >::type, X, N+1 >{};
+				bool positive		  = false;
+				for( std::size_t i=1; i<=N; i+=2 )
+					res[ i ]		  = X( ( positive = !positive ) ? 1 : -1 )/i;
+				return res;
+ 			}
+
+ 			/// McLaurin expansion of atan(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto atan		= Atan< N, X >();
+
  			template< std::size_t N, algebraic X >
  			constexpr auto Sinh() noexcept {
  				auto				res	  = Polynomial< what_odd_coeffs< horner_default >::type, X, N+1 >{};
@@ -887,6 +915,11 @@ namespace pax {
  				}
  				return res;
  			}
+
+ 			/// McLaurin expansion of sinh(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto sinh		= Sinh< N, X >();
+
  			template< std::size_t N, algebraic X >
  			constexpr auto Cosh() noexcept {
  				auto				res	  = Polynomial< what_even_coeffs< horner_default >::type, X, N+1 >{};
@@ -897,6 +930,26 @@ namespace pax {
  				}
  				return res;
  			}
+
+ 			/// McLaurin expansion of cosh(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto cosh		= Cosh< N, X >();
+
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Atanh() noexcept {
+ 				auto				res	  = Polynomial< what_odd_coeffs< horner_default >::type, X, N+1 >{};
+ 				if constexpr( N > 1 ) {
+ 					res[ 1 ]			  = X( 1 );
+ 					for( std::size_t i=1; i<=N; i+=2 )
+ 						res[ i ]		  = X( 1 )/( i );
+ 				}
+ 				return res;
+ 			}
+
+ 			/// McLaurin expansion of cosh(x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto atanh	= Atanh< N, X >();
+
  			template< std::size_t N, algebraic X >
  			constexpr auto Ln_1px() noexcept {
  				auto				res	  = Polynomial< what_even_coeffs< horner_default >::type, X, N+1 >{};
@@ -908,6 +961,11 @@ namespace pax {
  				}
  				return res;
  			}
+
+ 			/// McLaurin expansion of ln(1+x).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto ln_1px	= Ln_1px< N, X >();
+
  			template< std::size_t N, algebraic X >
  			constexpr auto Exp() noexcept {
  				auto				res	  = Polynomial< what_even_coeffs< horner_default >::type, X, N+1 >{};
@@ -919,36 +977,40 @@ namespace pax {
  				return res;
  			}
 
- 			/// McLaurin expansion of sin(x).
- 			template< std::size_t N, algebraic X >
- 			constexpr auto sin		= Sin< N, X >();
-
- 			/// McLaurin expansion of cos(x).
- 			template< std::size_t N, algebraic X >
- 			constexpr auto cos		= Cos< N, X >();
-
- 			/// McLaurin expansion of asin(x).
- 			template< std::size_t N, algebraic X >
- 			constexpr auto asin		= Asin< N, X >();
-
- 			/// McLaurin expansion of sinh(x).
- 			template< std::size_t N, algebraic X >
- 			constexpr auto sinh		= Sinh< N, X >();
-
- 			/// McLaurin expansion of cosh(x).
- 			template< std::size_t N, algebraic X >
- 			constexpr auto cosh		= Cosh< N, X >();
-
- 			/// McLaurin expansion of ln(1+x).
- 			template< std::size_t N, algebraic X >
- 			constexpr auto ln_1px	= Ln_1px< N, X >();
-
  			/// McLaurin expansion of ln(x).
  			template< std::size_t N, algebraic X >
  			constexpr auto exp		= Exp< N, X >();
 
- 		}	// namespace maclaurin
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto Err_sqrtpi() noexcept {
+ 				auto				res	  = Polynomial< what_odd_coeffs< horner_default >::type, X, N+1 >{};
+ 				if constexpr( N > 1 ) {
+ 					res[ 1 ]			  = X( 2 );
+ 					for( std::size_t i=3; i<=N; i+=2 )
+ 						res[ i ]		  = -res[ i-2 ]*( i - 2 )/( i*(i/2) );
+ 				}
+ 				return res;
+ 			}
 
+ 			/// McLaurin expansion of the error function times sqrt( pi ).
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto err_sqrtpi	= Err_sqrtpi< N, X >();
+ 
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto One_xN() noexcept {
+ 				auto				res	  = Polynomial< horner_default, X, N+1 >{};
+ 				if constexpr( N > 0 ) {
+ 					res[ 0 ]			  = X( 1 );
+ 					for( std::size_t i=1; i<=N; ++i )
+ 						res[ i ]		  = res[ i-1 ]*( N + 1 - i )/i;
+ 				}
+ 				return res;
+ 			}
+
+ 			/// McLaurin expansion of (1+x)^a.
+ 			template< std::size_t N, algebraic X >
+ 			constexpr auto one_xN	= One_xN< N, X >();
+ 		}	// namespace maclaurin
 }	}	// namespace pax::poly
 
 namespace std {
