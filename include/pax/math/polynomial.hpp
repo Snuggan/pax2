@@ -569,17 +569,11 @@ namespace pax {
 	) {	return out_ << std::format( "{}", polynomial( sp_ ) );				}
 
 	namespace poly {
-		template< std::size_t N, algebraic X > constexpr auto Bernoulli() noexcept;
-		template< std::size_t N, algebraic X > constexpr auto Euler() noexcept;
 		template< std::size_t N, algebraic X > constexpr auto gegenbauer( const X alpha ) noexcept;
-		template< std::size_t N, std::size_t K_, algebraic = std::size_t > requires( N >= K_ )
-											   constexpr auto Q_binomial() noexcept;
-		template< std::size_t N, algebraic X > constexpr auto shapiro( const int alternative_ ) noexcept;
-		template< std::size_t N, algebraic X > constexpr auto Touchard() noexcept;
 
 		/// c_*x^N, a polynomial with all coefficients equal to zero, except c_*x^N.
 		template< std::size_t N, algebraic X >
-		constexpr auto High_one( const X c_ ) {
+		constexpr auto High_one( const X c_ = X( 1 ) ) {
 			using even_or_odd = std::conditional_t< N & 1u,	what_odd_coeffs < horner_default >::type, 
 															what_even_coeffs< horner_default >::type >;
 			Polynomial< even_or_odd, std::decay_t< X >, N+1 >	res{};
@@ -587,14 +581,10 @@ namespace pax {
 			return res;
 		};
 
-		/// x^N, a polynomial with all coefficients equal to zero, except x^N.
-		template< std::size_t N, algebraic X = double >
-		constexpr auto high_one		= High_one< N, X >( X( 1 ) );
-
 		/// Abel polynomials: https://en.wikipedia.org/wiki/Abel_polynomials
 		template< std::size_t N, algebraic X = double >
 		constexpr auto abel( std::size_t a ) {
-			if constexpr( N == 0 )						return high_one< 0, X >;
+			if constexpr( N == 0 )						return High_one< 0, X >();
 			else {
 				Polynomial< horner_default, X, N+1 >	res{};
 				a									 *= N;
@@ -617,11 +607,6 @@ namespace pax {
 		template< std::size_t N, algebraic X = double >
 		constexpr auto all_one		= All_one< N, X >( 1 );
 
-		/// Bernoulli polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
-		/// For accuracy, the recommended value type is Rational, but any floating point type will do.
-		template< std::size_t N, algebraic X >
-		constexpr auto bernoulli	= Bernoulli< N, X >();
-
 		template< std::size_t N, algebraic X >
 		constexpr auto Bernoulli() noexcept {
 			using Prat = Polynomial< horner_default, X, N+1 >;
@@ -634,6 +619,11 @@ namespace pax {
 				return p;
 			}
 		}
+
+		/// Bernoulli polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
+		/// For accuracy, the recommended value type is Rational, but any floating point type will do.
+		template< std::size_t N, algebraic X >
+		constexpr auto bernoulli	= Bernoulli< N, X >();
 
 		/// Bernstein polynomials: https://en.wikipedia.org/wiki/Bernstein_polynomial
 		/// The returned Bernstein polynomial has number N-1.
@@ -669,8 +659,8 @@ namespace pax {
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto chebyshev1	= 2*chebyshev1< N-1, X >.template shift< 1 >() - chebyshev1< N-2, X >;
-		template< algebraic X >	constexpr auto chebyshev1< 0, X > = high_one< 0, X >;
-		template< algebraic X >	constexpr auto chebyshev1< 1, X > = high_one< 1, X >;
+		template< algebraic X >	constexpr auto chebyshev1< 0, X > = High_one< 0, X >();
+		template< algebraic X >	constexpr auto chebyshev1< 1, X > = High_one< 1, X >();
 
 		/// Chebyshev polynomials of the second kind: https://en.wikipedia.org/wiki/Chebyshev_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
@@ -682,7 +672,7 @@ namespace pax {
 		template< std::size_t N, algebraic X = double >
 		constexpr auto dickson1( const X a ) noexcept {
 			if	constexpr( N == 0 )		return polynull< X >;
-			else if constexpr( N == 1 )	return high_one< 1, X >;
+			else if constexpr( N == 1 )	return High_one< 1, X >();
 			else if constexpr( N == 2 )	return polynomial< what_even_coeffs< horner_default >::type, X >( -2*a, 0, 1 );
 			else						return dickson1< N-1, X >( a ).template shift< 1 >() - a*dickson1< N-2, X >( a );
 		}
@@ -691,15 +681,10 @@ namespace pax {
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto dickson2( const X a ) noexcept {
-			if	constexpr( N == 0 )		return high_one< 0, X >;
-			else if constexpr( N == 1 )	return high_one< 1, X >;
+			if	constexpr( N == 0 )		return High_one< 0, X >();
+			else if constexpr( N == 1 )	return High_one< 1, X >();
 			else						return dickson2< N-1, X >( a ).template shift< 1 >() - a*dickson2< N-2, X >( a );
 		}
-
-		/// Euler polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
-		/// For accuracy, the recommended value type is Rational, but any floating point type will do.
-		template< std::size_t N, algebraic X >
-		constexpr auto euler		= Euler< N, X >();
 
 		template< std::size_t N, algebraic X >
 		constexpr auto Euler() noexcept {
@@ -712,17 +697,18 @@ namespace pax {
 			return res;
 		}
 
+		/// Euler polynomials: https://en.wikipedia.org/wiki/Bernoulli_polynomials
+		/// For accuracy, the recommended value type is Rational, but any floating point type will do.
+		template< std::size_t N, algebraic X >
+		constexpr auto euler		= Euler< N, X >();
+
 		/// Fibonacci polynomials: https://en.wikipedia.org/wiki/Fibonacci_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto fibonacci	= fibonacci< N-1, X >.template shift< 1 >() + fibonacci< N-2, X >;
 		template< algebraic X >	constexpr auto fibonacci< 0, X > = polynull< X >;
-		template< algebraic X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
-		template< algebraic X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
-
-		/// q-Binomial Coefficient (Gaussian polynomials): https://en.wikipedia.org/wiki/Gaussian_binomial_coefficient
-		template< std::size_t N, std::size_t K_, algebraic X = std::size_t >
-		constexpr auto q_binomial	= Q_binomial< N, K_, X >();
+		template< algebraic X >	constexpr auto fibonacci< 1, X > = High_one< 0, X >();
+		template< algebraic X >	constexpr auto fibonacci< 2, X > = High_one< 1, X >();
 
 		template< std::size_t N, std::size_t K_, algebraic X_ >		requires( N >= K_ )
 		constexpr auto Q_binomial() noexcept {
@@ -757,11 +743,15 @@ namespace pax {
 			return polynomial( std::span< X, res_len >( dp.data() + offs[ K ], res_len ) );
 		}
 
+		/// q-Binomial Coefficient (Gaussian polynomials): https://en.wikipedia.org/wiki/Gaussian_binomial_coefficient
+		template< std::size_t N, std::size_t K, algebraic X = std::size_t >
+		constexpr auto q_binomial	= Q_binomial< N, K, X >();
+
 		/// Gegenbauer polynomials: https://en.wikipedia.org/wiki/Gegenbauer_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X >
 		constexpr auto gegenbauer( const X alpha ) noexcept {
-			if	constexpr( N == 0 )		return high_one< 0, X >;
+			if	constexpr( N == 0 )		return High_one< 0, X >();
 			else if constexpr( N == 1 )	return High_one< 1, X >( 2*alpha );
 			else {
 				const auto v = 2*alpha - 2;
@@ -776,15 +766,19 @@ namespace pax {
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto hermite1		= hermite1< N-1, X >.template shift< 1 >() - (N-1)*hermite1< N-2, X >;
-		template< algebraic X >	constexpr auto hermite1< 0, X > = high_one< 0, X >;
-		template< algebraic X >	constexpr auto hermite1< 1, X > = high_one< 1, X >;
+		template< algebraic X >	constexpr auto hermite1< 0, X > = High_one< 0, X >();
+		template< algebraic X >	constexpr auto hermite1< 1, X > = High_one< 1, X >();
 
 		/// Physicist's Hermite polynomials: https://en.wikipedia.org/wiki/Hermite_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
 		template< std::size_t N, algebraic X = double >
 		constexpr auto hermite2		= 2*hermite2< N-1, X >.template shift< 1 >() - 2*(N-1)*hermite2< N-2, X >;
-		template< algebraic X >	constexpr auto hermite2< 0, X > = high_one< 0, X >;
+		template< algebraic X >	constexpr auto hermite2< 0, X > = High_one< 0, X >();
 		template< algebraic X >	constexpr auto hermite2< 1, X > = High_one< 1, X >( 2 );
+
+		/// x^N, a polynomial with all coefficients equal to zero, except x^N.
+		template< std::size_t N, algebraic X = double >
+		constexpr auto high_one		= High_one< N, X >( X( 1 ) );
 
 		/// Jacobi polynomials: https://en.wikipedia.org/wiki/Jacobi_polynomials
 		template< std::size_t N, algebraic X >
@@ -831,14 +825,6 @@ namespace pax {
 		template< algebraic X >	constexpr auto lucas< 0, X > = High_one< 0, X >( 2 );
 		template< algebraic X >	constexpr auto lucas< 1, X > = high_one< 1, X >;
 
-		/// Shapiro polynomials of the first kind: https://en.wikipedia.org/wiki/Shapiro_polynomials
-		template< std::size_t N, algebraic X = double >
-		constexpr auto shapiro1		= shapiro< N, X >(  1 );
-
-		/// Shapiro polynomials of the second kind: https://en.wikipedia.org/wiki/Shapiro_polynomials
-		template< std::size_t N, algebraic X = double >
-		constexpr auto shapiro2		= shapiro< N, X >( -1 );
-
 		template< std::size_t N, algebraic X >
 		constexpr auto shapiro( const int alternative_ ) noexcept {
 			constexpr std::size_t 		Sz = std::size_t( 1u ) << N;
@@ -860,9 +846,13 @@ namespace pax {
 			}
 		};
 
-		/// Touchard polynomials: https://en.wikipedia.org/wiki/Touchard_polynomials
+		/// Shapiro polynomials of the first kind: https://en.wikipedia.org/wiki/Shapiro_polynomials
 		template< std::size_t N, algebraic X = double >
-		constexpr auto touchard		= Touchard< N, X >();
+		constexpr auto shapiro1		= shapiro< N, X >(  1 );
+
+		/// Shapiro polynomials of the second kind: https://en.wikipedia.org/wiki/Shapiro_polynomials
+		template< std::size_t N, algebraic X = double >
+		constexpr auto shapiro2		= shapiro< N, X >( -1 );
 
 		template< std::size_t N, algebraic X >
 		constexpr auto Touchard() noexcept {
@@ -873,6 +863,10 @@ namespace pax {
 				return ( temp + temp.derivate() ).template shift< 1 >();
 			}
 		};
+
+		/// Touchard polynomials: https://en.wikipedia.org/wiki/Touchard_polynomials
+		template< std::size_t N, algebraic X = double >
+		constexpr auto touchard		= Touchard< N, X >();
 
 		/// Wilkinsons polynomial: https://en.wikipedia.org/wiki/Wilkinson%27s_polynomial
 		constexpr auto wilkinsons	= polynomial< horner_default >( 
@@ -1062,8 +1056,8 @@ namespace std {
 			for( auto item : sp_ ) {
 				if( item ) {
 					if( res.size() ) {
-						res		+= ( ( item > 0 ) ? " + " : " - " );
-						item	 = ( item >= 0 ) ? item : -item;
+						res		+= ( ( item >  0 ) ? " + " : " - " );
+						item	 =   ( item >= 0 ) ? item  : -item;
 					}
 					if( pow == 0 || item != 1 )	res += std::format( "{}",   item );
 					if( pow == 1 )				res += 'x';
