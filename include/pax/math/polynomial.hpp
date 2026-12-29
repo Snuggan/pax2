@@ -572,6 +572,8 @@ namespace pax {
 		template< std::size_t N, algebraic X > constexpr auto Bernoulli() noexcept;
 		template< std::size_t N, algebraic X > constexpr auto Euler() noexcept;
 		template< std::size_t N, algebraic X > constexpr auto gegenbauer( const X alpha ) noexcept;
+		template< std::size_t N, std::size_t K_, algebraic = std::size_t > requires( N >= K_ )
+											   constexpr auto Q_binomial() noexcept;
 		template< std::size_t N, algebraic X > constexpr auto shapiro( const int alternative_ ) noexcept;
 		template< std::size_t N, algebraic X > constexpr auto Touchard() noexcept;
 
@@ -717,6 +719,43 @@ namespace pax {
 		template< algebraic X >	constexpr auto fibonacci< 0, X > = polynull< X >;
 		template< algebraic X >	constexpr auto fibonacci< 1, X > = high_one< 0, X >;
 		template< algebraic X >	constexpr auto fibonacci< 2, X > = high_one< 1, X >;
+
+		/// q-Binomial Coefficient (Gaussian polynomials): https://en.wikipedia.org/wiki/Gaussian_binomial_coefficient
+		template< std::size_t N, std::size_t K_, algebraic X = std::size_t >
+		constexpr auto q_binomial	= Q_binomial< N, K_, X >();
+
+		template< std::size_t N, std::size_t K_, algebraic X_ >		requires( N >= K_ )
+		constexpr auto Q_binomial() noexcept {
+			using Size						  = std::size_t;
+			using X							  = std::decay_t< X_ >;
+			static constexpr auto K			  = ( K_ < N-K_ ) ? K_ : N-K_;	// Symmetry
+			
+			// Store each state j in a segment sized for its maximum degree.
+			struct Offset : std::array< Size, K+2 > {
+				constexpr Offset() {
+					this->front()			  = 0u;
+					for( Size j{}; j<=K; ++j )	(*this)[ j+1 ] = (*this)[ j ] + j*( N-j )+1;
+				}
+			};
+			static constexpr auto offs		  = Offset{};
+			auto dp							  = std::array< X, offs.back() >{};
+			dp.front()						  = X( 1 );
+
+			// [i choose j]_q = [i-1 choose j-1]_q + q^j [i-1 choose j]_q
+			for( Size i=1; i<=N; ++i ) {
+				const Size j0				  = (( i<K ) ? i : K );
+				Size pre					  = j0*( N-j0 )+1;
+				for( Size j = j0; j>0; --j ) {
+					const Size len			  = pre;
+					pre						 -= N+1 - ( j << 1 );
+					for( Size p=len; p-- > 0; )	// Descending powers preserve the old values in segment j.
+						dp[ offs[ j ] + p ]	  = ( ( p < pre ) ? dp[ offs[ j-1 ]+p ] : X{} )	 // previous
+											  + ( ( p >= j )  ? dp[ offs[ j ]+p-j ] : X{} ); // shifted old
+				}
+			}
+			static constexpr Size res_len	  = K*( N-K )+1;
+			return polynomial( std::span< X, res_len >( dp.data() + offs[ K ], res_len ) );
+		}
 
 		/// Gegenbauer polynomials: https://en.wikipedia.org/wiki/Gegenbauer_polynomials
 		/// Uses quicker horner algorithm that ignores the zero valued coefficients.
@@ -1024,7 +1063,7 @@ namespace std {
 				if( item ) {
 					if( res.size() ) {
 						res		+= ( ( item > 0 ) ? " + " : " - " );
-						item	= abs( item );
+						item	 = ( item >= 0 ) ? item : -item;
 					}
 					if( pow == 0 || item != 1 )	res += std::format( "{}",   item );
 					if( pow == 1 )				res += 'x';

@@ -588,6 +588,12 @@ namespace pax::poly::test {
 		static_assert( fibonacci< 6 >( 1 ) == 0 + 3 + 0 + 4 + 0 + 1 );
 		static_assert( fibonacci< 6, Rational >( 1 ) == 0 + 3 + 0 + 4 + 0 + 1 );
 	}
+	DOCTEST_TEST_CASE( "polynomial q_binomial" ) {
+		static_assert( q_binomial< 7, 0 > == polynomial( 1u ) );
+		static_assert( q_binomial< 7, 1 > == polynomial( 1, 1, 1, 1, 1, 1, 1 ) );
+		static_assert( q_binomial< 7, 2 > == polynomial( 1, 1, 2, 2, 3, 3, 3, 2, 2, 1, 1 ) );
+		static_assert( q_binomial< 7, 3 > == polynomial( 1, 1, 2, 3, 4, 4, 5, 4, 4, 3, 2, 1, 1 ) );
+	}
 	DOCTEST_TEST_CASE( "polynomial Gegenbauer" ) {
 		static_assert( gegenbauer< 2 >( 0.5 ).every_2nd_coeff );
 		static_assert( gegenbauer< 2 >( 0.5 ) == polynomial( -0.5, 0, 1.5 ) );
