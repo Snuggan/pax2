@@ -142,6 +142,9 @@ namespace pax {
 	using Rational64	  = Rational_base< std::int64_t >;
 	namespace rational {
 		using R			  = Rational;
+		using R16		  = Rational16;
+		using R32		  = Rational32;
+		using R64		  = Rational64;
 	}
 	
 
