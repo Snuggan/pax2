@@ -389,49 +389,51 @@ namespace pax::test {
 namespace pax {
 namespace poly::maclaurin {
 	DOCTEST_TEST_CASE( "polynomial maclaurin" ) {
-		static_assert( cos< 6, Rational > == 
-			polynomial( 1, 0, Rational(-1, 2), 0, Rational(1, 24), 0, Rational(-1, 720) ) );
-		static_assert( cos< 6, Rational >( { 1, 2 } ) == Rational{ 40439, 46080 } );
+		using namespace rational;	// To have R == Rational.
 
-		static_assert( sin< 7, Rational > ==
-			polynomial( 0, 1, 0, Rational(-1, 6), 0, Rational(1, 120), 0, Rational(-1, 5040) ) );
-		static_assert( sin< 7, Rational >( { 1, 2 } ) == Rational{ 309287, 645120 } );
+		static_assert( cos< 6, R > == 
+			polynomial( 1, 0, R(-1, 2), 0, R(1, 24), 0, R(-1, 720) ) );
+		static_assert( cos< 6, R >( { 1, 2 } ) == R{ 40439, 46080 } );
 
-		static_assert( asin< 9, Rational > ==
-			polynomial( 0, 1, 0, Rational(1, 6), 0, Rational(3, 40), 0, Rational(5, 112), 0, Rational(35, 1152) ) );
-		static_assert( asin< 7, Rational >( { 1, 2 } ) == Rational{ 112579, 215040 } );
+		static_assert( sin< 7, R > ==
+			polynomial( 0, 1, 0, R(-1, 6), 0, R(1, 120), 0, R(-1, 5040) ) );
+		static_assert( sin< 7, R >( { 1, 2 } ) == R{ 309287, 645120 } );
 
-		static_assert( atan< 9, Rational > ==
-			polynomial( 0, 1, 0, Rational(-1, 3), 0, Rational(1, 5), 0, Rational(-1, 7), 0, Rational(1, 9) ) );
-		static_assert( atan< 7, Rational >( { 1, 2 } ) == Rational{ 6229, 13440 } );
+		static_assert( asin< 9, R > ==
+			polynomial( 0, 1, 0, R(1, 6), 0, R(3, 40), 0, R(5, 112), 0, R(35, 1152) ) );
+		static_assert( asin< 7, R >( { 1, 2 } ) == R{ 112579, 215040 } );
 
-		static_assert( cosh< 6, Rational > == 
-			polynomial( 1, 0, Rational(1, 2), 0, Rational(1, 24), 0, Rational(1, 720) ) );
-		static_assert( cosh< 6, Rational >( { 1, 2 } ) == Rational{ 51961, 46080 } );
+		static_assert( atan< 9, R > ==
+			polynomial( 0, 1, 0, R(-1, 3), 0, R(1, 5), 0, R(-1, 7), 0, R(1, 9) ) );
+		static_assert( atan< 7, R >( { 1, 2 } ) == R{ 6229, 13440 } );
 
-		static_assert( sinh< 7, Rational > ==
-			polynomial( 0, 1, 0, Rational(1, 6), 0, Rational(1, 120), 0, Rational(1, 5040) ) );
-		static_assert( sinh< 7, Rational >( { 1, 2 } ) == Rational{ 336169, 645120 } );
+		static_assert( cosh< 6, R > == 
+			polynomial( 1, 0, R(1, 2), 0, R(1, 24), 0, R(1, 720) ) );
+		static_assert( cosh< 6, R >( { 1, 2 } ) == R{ 51961, 46080 } );
 
-		static_assert( atanh< 5, Rational > ==
-		polynomial( 0, 1, 0, Rational(1, 3), 0, Rational(1, 5) ) );
-		static_assert( atanh< 5, Rational >( { 1, 2 } ) == Rational{ 263, 480 } );
+		static_assert( sinh< 7, R > ==
+			polynomial( 0, 1, 0, R(1, 6), 0, R(1, 120), 0, R(1, 5040) ) );
+		static_assert( sinh< 7, R >( { 1, 2 } ) == R{ 336169, 645120 } );
 
-		static_assert( ln_1px< 4, Rational > ==
-			polynomial( 0, 1, Rational(-1, 2), Rational(1, 3), Rational(-1, 4) ) );
-		static_assert( ln_1px< 4, Rational >( { 1, 2 } ) == Rational{ -9, 64 } );
+		static_assert( atanh< 5, R > ==
+		polynomial( 0, 1, 0, R(1, 3), 0, R(1, 5) ) );
+		static_assert( atanh< 5, R >( { 1, 2 } ) == R{ 263, 480 } );
 
-		static_assert( exp< 4, Rational > ==
-			polynomial( 1, 1, Rational(1, 2), Rational(1, 6), Rational(1, 24) ) );
-		static_assert( exp< 4, Rational >( { 1, 2 } ) == Rational{ 433, 384 } );
+		static_assert( ln_1px< 4, R > ==
+			polynomial( 0, 1, R(-1, 2), R(1, 3), R(-1, 4) ) );
+		static_assert( ln_1px< 4, R >( { 1, 2 } ) == R{ -9, 64 } );
 
-		static_assert( err_sqrtpi< 7, Rational > ==
-			polynomial( 0, 2, 0, Rational(-2, 3), 0, Rational(1, 5), 0, Rational(-1, 21) ) );
-		static_assert( err_sqrtpi< 7, Rational >( { 1, 2 } ) == Rational{ 4133, 4480 } );
+		static_assert( exp< 4, R > ==
+			polynomial( 1, 1, R(1, 2), R(1, 6), R(1, 24) ) );
+		static_assert( exp< 4, R >( { 1, 2 } ) == R{ 433, 384 } );
 
-		static_assert( one_xN< 5, Rational > ==
+		static_assert( err_sqrtpi< 7, R > ==
+			polynomial( 0, 2, 0, R(-2, 3), 0, R(1, 5), 0, R(-1, 21) ) );
+		static_assert( err_sqrtpi< 7, R >( { 1, 2 } ) == R{ 4133, 4480 } );
+
+		static_assert( one_xN< 5, R > ==
 			polynomial( 1, 5, 10, 10, 5, 1 ) );
-		static_assert( one_xN< 5, Rational >( { 1, 2 } ) == Rational{ 243, 32 } );
+		static_assert( one_xN< 5, R >( { 1, 2 } ) == R{ 243, 32 } );
 	} } }
 namespace pax::poly::test {
 	template< double a, unsigned k, unsigned N >	constexpr double mula = ( a + k )*mula< a, k+1, N >;
@@ -594,7 +596,7 @@ namespace pax::poly::test {
 		static_assert( q_binomial< 7, 2 > == polynomial( 1, 1, 2, 2, 3, 3, 3, 2, 2, 1, 1 ) );
 		static_assert( q_binomial< 7, 3 > == polynomial( 1, 1, 2, 3, 4, 4, 5, 4, 4, 3, 2, 1, 1 ) );
 	}
-	DOCTEST_TEST_CASE( "polynomial Gegenbauer" ) {
+	DOCTEST_TEST_CASE( "polynomial gegenbauer" ) {
 		static_assert( gegenbauer< 2 >( 0.5 ).every_2nd_coeff );
 		static_assert( gegenbauer< 2 >( 0.5 ) == polynomial( -0.5, 0, 1.5 ) );
 		static_assert( gegenbauer< 2 >( 0.5 )( 2.0 ) == 5.5 );
