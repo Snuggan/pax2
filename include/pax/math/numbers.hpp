@@ -10,24 +10,30 @@ namespace pax {
 
 	template< std::size_t N, std::size_t M >
 	constexpr auto Binomial() noexcept {
-		std::intmax_t binom				  = 1;
-		for( std::size_t i=1; i<=M; ++i )
-			binom 						  = binom*( N+1-i )/i;
-		return binom;
+		if constexpr( M == -1u ) {
+			std::array< std::intmax_t, N+1 >	B{};
+			B[ 0 ] = B[ N ]					  = 1;
+			for( std::size_t i=1; i<=N/2; ++i )
+				B[ i ] = B[ N-i ] 			  = B[ i-1 ]*( N+1-i )/i;
+			return B;
+		} else {
+			std::intmax_t binom				  = 1;
+			for( std::size_t i=1; i<=M; ++i )
+				binom 						  = binom*( N+1-i )/i;
+			return binom;
+		}
 	}
+	
+	/// Binomial number, https://en.wikipedia.org/wiki/Binomial_coefficient
+	/// binomial< N, M > returns the scalar. 
 	template< std::size_t N, std::size_t M = -1u >
+		requires( ( N >= M) || ( M == -1u ) )
 	constexpr auto binomial				  = Binomial< N, M >();
 
+	/// Binomial numbers, https://en.wikipedia.org/wiki/Binomial_coefficient
+	/// binomial< N > returns an array. 
 	template< std::size_t N >
-	constexpr auto Binomial() noexcept {
-		std::array< std::intmax_t, N+1 >	B{};
-		B[ 0 ] = B[ N ]					  = 1;
-		for( std::size_t i=1; i<=N/2; ++i )
-			B[ i ] = B[ N-i ] 			  = B[ i-1 ]*( N+1-i )/i;
-		return B;
-	}
-	template< std::size_t N >
-	constexpr auto binomial< N, -1u >	  = Binomial< N >();
+	constexpr auto binomial< N, -1u >	  = Binomial< N, -1u >();
 
 
 
@@ -47,6 +53,8 @@ namespace pax {
 		}
 		return B;
 	}
+	
+	/// Bernoulli numbers, https://en.wikipedia.org/wiki/Bernoulli_number
 	template< std::size_t N >
 	constexpr auto bernoulli			  = Bernoulli< N >();
 
@@ -64,6 +72,8 @@ namespace pax {
 		}
 		return E;
 	}
+	
+	/// Euler numbers, https://en.wikipedia.org/wiki/Euler_number
 	template< std::size_t N >
 	constexpr auto euler				  = Euler< N >();
 
