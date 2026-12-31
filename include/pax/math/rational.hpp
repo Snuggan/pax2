@@ -59,8 +59,8 @@ namespace pax {
 		constexpr bool valid()						const noexcept	{	return d >  0;									}
 		constexpr value_type num()					const noexcept	{	return n;										}
 		constexpr value_type denom()				const noexcept	{	return d;										}
-		constexpr friend Rat abs( Rat r )				  noexcept	{	return raw( abs_( r.n ), r.d );					}
 		constexpr Rat fraction()					const noexcept	{	return raw( abs_( n )%d, d );					}
+		constexpr friend Rat abs( Rat r )				  noexcept	{	return raw( abs_( r.n ), r.d );					}
 		constexpr friend I mod  ( Rat r )				  noexcept	{	return r.n % r.d;								}
 		constexpr friend I trunc( Rat r )				  noexcept	{	return r.n / r.d;								}
 		constexpr friend I floor( Rat r )				  noexcept	{	return trunc(r) - ( mod(r) && ( r.n<0 ) );		}
@@ -69,17 +69,20 @@ namespace pax {
 															( ( 2*abs_( mod( r ) ) < r.d ) ? 0 : r.n < 0 ? -1 : 1 );	}
 
 		template< std::floating_point F >
-		constexpr auto operator==( F f )			const noexcept	{	return F( *this ) == f;							}
+		constexpr bool operator==( F f )			const noexcept	{	return F( *this ) == f;							}
+		constexpr bool operator==( I i )			const noexcept	{	return  ( n == i   ) && ( d == 1   );			}
 		constexpr bool operator==( Rat r )			const noexcept	{	return  ( n == r.n ) && ( d == r.d );			}
 
 		template< std::floating_point F >
 		constexpr auto operator<=>( F f )			const noexcept	{	return F( *this ) <=> f;						}
+		constexpr auto operator<=>( I i )			const noexcept	{	return  ( n     ) <=> ( d*i   );				}
 		constexpr auto operator<=>( Rat r )			const noexcept	{	return  ( n*r.d ) <=> ( d*r.n );				}
 
 		constexpr friend Rat min( Rat r0, Rat r1 )		  noexcept	{	return ( r0 <= r1 ) ? r0	: r1;				}
 		constexpr friend Rat max( Rat r0, Rat r1 )		  noexcept	{	return ( r0 >= r1 ) ? r0	: r1;				}
 		constexpr friend Rat dim( Rat r0, Rat r1 )		  noexcept	{	return ( r0 >= r1 ) ? r0-r1	: Rat{};			}
 
+		constexpr Rat   operator!()					const noexcept	{	return !bool( *this );							}
 		constexpr Rat   operator+()					const noexcept	{	return *this;									}
 		constexpr Rat   operator-()					const noexcept	{	return raw( -n, d );							}
 		constexpr Rat & negate()						  noexcept	{	n = -n;						return *this;		}
@@ -99,26 +102,39 @@ namespace pax {
 		constexpr Rat & operator-=( Rat r )				  noexcept	{	return *this = { n*r.d - d*r.n, d*r.d };		}
 		constexpr Rat & operator*=( Rat r )				  noexcept	{	return *this = { n*r.n,			d*r.d };		}
 		constexpr Rat & operator/=( Rat r )				  noexcept	{	return *this = { n*r.d,			d*r.n };		}
-
+		constexpr Rat & operator%=( Rat r )				  noexcept	{	return *this = ( *this/r ).fraction();			}
 		constexpr friend Rat operator+( Rat r0, Rat r1 )  noexcept	{	return r0 += r1;								}
 		constexpr friend Rat operator-( Rat r0, Rat r1 )  noexcept	{	return r0 -= r1;								}
 		constexpr friend Rat operator*( Rat r0, Rat r1 )  noexcept	{	return r0 *= r1;								}
 		constexpr friend Rat operator/( Rat r0, Rat r1 )  noexcept	{	return r0 /= r1;								}
+		constexpr friend Rat operator%( Rat r0, Rat r1 )  noexcept	{	return r0 %= r1;								}
 
 		constexpr Rat & operator+=( I i )				  noexcept	{	n += i*d;					return *this;		}
 		constexpr Rat & operator-=( I i )				  noexcept	{	n -= i*d;					return *this;		}
 		constexpr Rat & operator*=( I i )				  noexcept	{	return *this = { n*i, d };						}
 		constexpr Rat & operator/=( I i )				  noexcept	{	return *this = { n, d*i };						}
-
+		constexpr Rat & operator%=( I i )				  noexcept	{	return *this = ( *this/i ).fraction();			}
 		constexpr friend Rat operator+( Rat r, I i )	  noexcept	{	return r += i;									}
 		constexpr friend Rat operator-( Rat r, I i )	  noexcept	{	return r -= i;									}
 		constexpr friend Rat operator*( Rat r, I i )	  noexcept	{	return r *= i;									}
 		constexpr friend Rat operator/( Rat r, I i )	  noexcept	{	return r /= i;									}
-
+		constexpr friend Rat operator%( Rat r, I i )	  noexcept	{	return r %= i;									}
 		constexpr friend Rat operator+( I i, Rat r )	  noexcept	{	return r += i;									}
 		constexpr friend Rat operator-( I i, Rat r )	  noexcept	{	return raw( i*r.d - r.n, r.d );					}
 		constexpr friend Rat operator*( I i, Rat r )	  noexcept	{	return r *= i;									}
 		constexpr friend Rat operator/( I i, Rat r )	  noexcept	{	return { i*r.d, r.n };							}
+		constexpr friend Rat operator%( I i, Rat r )	  noexcept	{	return ( i/r ).fraction();						}
+
+		// template< std::floating_point F > constexpr friend F operator+( Rat r, F f ) noexcept	{	return F( r ) + f;	}
+		// template< std::floating_point F > constexpr friend F operator-( Rat r, F f ) noexcept	{	return F( r ) - f;	}
+		// template< std::floating_point F > constexpr friend F operator*( Rat r, F f ) noexcept	{	return F( r ) * f;	}
+		// template< std::floating_point F > constexpr friend F operator/( Rat r, F f ) noexcept	{	return F( r ) / f;	}
+		// template< std::floating_point F > constexpr friend F operator%( Rat r, F f ) noexcept	{	return F( r ) % f;	}
+		// template< std::floating_point F > constexpr friend F operator+( F f, Rat r ) noexcept	{	return f + F( r );	}
+		// template< std::floating_point F > constexpr friend F operator-( F f, Rat r ) noexcept	{	return f - F( r );	}
+		// template< std::floating_point F > constexpr friend F operator*( F f, Rat r ) noexcept	{	return f * F( r );	}
+		// template< std::floating_point F > constexpr friend F operator/( F f, Rat r ) noexcept	{	return f / F( r );	}
+		// template< std::floating_point F > constexpr friend F operator%( F f, Rat r ) noexcept	{	return f % F( r );	}
 
 		constexpr friend Rat pow( Rat r, int p )		  noexcept	{
 			if( p < 0 )		{	p	  = -p;			r.invert();		}
@@ -169,7 +185,6 @@ namespace pax {
 		}
 		return { negative ? -n : n, d };
 	}
-	
 
 	template< typename Out, std::integral I >
 	Out & operator<<(

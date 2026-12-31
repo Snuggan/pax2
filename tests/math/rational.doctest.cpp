@@ -73,68 +73,110 @@ namespace pax::test {
 		DOCTEST_FAST_CHECK_EQ( round( Rational{ -15,  4 } ), std::round( -15.0 / 4 ) );
 	}
 	DOCTEST_TEST_CASE( "Rational comparison" ) {
-		static_assert(	Rational{  15,  4 } == Rational{  15,  4 } );
+		static_assert(	  Rational{  15,  4 } == Rational{  15,  4 } );
 		static_assert( !( Rational{  15,  4 } == Rational{  16,  4 } ) );
 		static_assert( !( Rational{  15,  4 } != Rational{  15,  4 } ) );
-		static_assert(	Rational{  15,  4 } != Rational{  16,  4 } );
+		static_assert(	  Rational{  15,  4 } != Rational{  16,  4 } );
 
-		static_assert(	Rational{  15,  4 } == 3.75 );
+		static_assert(	  Rational{  15,  3 } == 5 );
+		static_assert( !( Rational{  15,  3 } == 4 ) );
+		static_assert( !( Rational{  15,  3 } != 5 ) );
+		static_assert(	  Rational{  15,  3 } != 4 );
+
+		static_assert(	  5 == Rational{  15,  3 } );
+		static_assert( !( 4 == Rational{  15,  3 } ) );
+		static_assert( !( 5 != Rational{  15,  3 } ) );
+		static_assert(	  4 != Rational{  15,  3 } );
+
+		static_assert(	  Rational{  15,  4 } == 3.75 );
 		static_assert( !( Rational{  15,  4 } == 3.85 ) );
 		static_assert( !( Rational{  15,  4 } != 3.75 ) );
-		static_assert(	Rational{  15,  4 } != 3.85 );
+		static_assert(    Rational{  15,  4 } != 3.85 );
 
-		static_assert(	3.75 == Rational{  15,  4 } );
+		static_assert(	  3.75 == Rational{  15,  4 } );
 		static_assert( !( 3.85 == Rational{  15,  4 } ) );
 		static_assert( !( 3.75 != Rational{  15,  4 } ) );
-		static_assert(	3.85 != Rational{  15,  4 } );
+		static_assert(	  3.85 != Rational{  15,  4 } );
 
-		static_assert(	Rational{  15,  4 } <  Rational{  16,  4 } );
+		static_assert(	  Rational{  15,  4 } <  Rational{  16,  4 } );
 		static_assert( !( Rational{  15,  4 } <  Rational{  15,  4 } ) );
 		static_assert( !( Rational{  15,  4 } <  Rational{  14,  4 } ) );
 
-		static_assert(	Rational{  15,  4 } <= Rational{  16,  4 } );
-		static_assert(	Rational{  15,  4 } <= Rational{  15,  4 } );
+		static_assert(	  Rational{  15,  4 } <= Rational{  16,  4 } );
+		static_assert(	  Rational{  15,  4 } <= Rational{  15,  4 } );
 		static_assert( !( Rational{  15,  4 } <= Rational{  14,  4 } ) );
 
 		static_assert( !( Rational{  15,  4 } >= Rational{  16,  4 } ) );
-		static_assert(	Rational{  15,  4 } >= Rational{  15,  4 } );
-		static_assert(	Rational{  15,  4 } >= Rational{  14,  4 } );
+		static_assert(	  Rational{  15,  4 } >= Rational{  15,  4 } );
+		static_assert(	  Rational{  15,  4 } >= Rational{  14,  4 } );
 
 		static_assert( !( Rational{  15,  4 } >  Rational{  16,  4 } ) );
 		static_assert( !( Rational{  15,  4 } >  Rational{  15,  4 } ) );
-		static_assert(	Rational{  15,  4 } >  Rational{  14,  4 } );
+		static_assert(	  Rational{  15,  4 } >  Rational{  14,  4 } );
 
-		static_assert(	Rational{  15,  4 } <  4.00 );
+		static_assert(	  Rational{  15,  3 } <  6 );
+		static_assert( !( Rational{  15,  3 } <  5 ) );
+		static_assert( !( Rational{  15,  3 } <  4 ) );
+
+		static_assert(	  Rational{  15,  3 } <= 6 );
+		static_assert(	  Rational{  15,  3 } <= 5 );
+		static_assert( !( Rational{  15,  3 } <= 4 ) );
+
+		static_assert( !( Rational{  15,  3 } >= 6 ) );
+		static_assert(	  Rational{  15,  3 } >= 5 );
+		static_assert(	  Rational{  15,  3 } >= 4 );
+
+		static_assert( !( Rational{  15,  3 } >  6 ) );
+		static_assert( !( Rational{  15,  3 } >  5 ) );
+		static_assert(	  Rational{  15,  3 } >  4 );
+
+		static_assert(	  6 >  Rational{  15,  3 } );
+		static_assert( !( 5 >  Rational{  15,  3 } ) );
+		static_assert( !( 4 >  Rational{  15,  3 } ) );
+
+		static_assert(	  6 >= Rational{  15,  3 } );
+		static_assert(	  5 >= Rational{  15,  3 } );
+		static_assert( !( 4 >= Rational{  15,  3 } ) );
+
+		static_assert( !( 6 <= Rational{  15,  3 } ) );
+		static_assert(	  5 <= Rational{  15,  3 } );
+		static_assert(	  4 <= Rational{  15,  3 } );
+
+		static_assert( !( 6 <  Rational{  15,  3 } ) );
+		static_assert( !( 5 <  Rational{  15,  3 } ) );
+		static_assert(	  4 <  Rational{  15,  3 } );
+
+		static_assert(	  Rational{  15,  4 } <  4.00 );
 		static_assert( !( Rational{  15,  4 } <  3.75 ) );
 		static_assert( !( Rational{  15,  4 } <  3.50 ) );
 
-		static_assert(	Rational{  15,  4 } <= 4.00 );
-		static_assert(	Rational{  15,  4 } <= 3.75 );
+		static_assert(	  Rational{  15,  4 } <= 4.00 );
+		static_assert(	  Rational{  15,  4 } <= 3.75 );
 		static_assert( !( Rational{  15,  4 } <= 3.50 ) );
 
 		static_assert( !( Rational{  15,  4 } >= 4.00 ) );
-		static_assert(	Rational{  15,  4 } >= 3.75 );
-		static_assert(	Rational{  15,  4 } >= 3.50 );
+		static_assert(	  Rational{  15,  4 } >= 3.75 );
+		static_assert(	  Rational{  15,  4 } >= 3.50 );
 
 		static_assert( !( Rational{  15,  4 } >  4.00 ) );
 		static_assert( !( Rational{  15,  4 } >  3.75 ) );
-		static_assert(	Rational{  15,  4 } >  3.50 );
+		static_assert(	  Rational{  15,  4 } >  3.50 );
 
-		static_assert(	4.00 >  Rational{  15,  4 } );
+		static_assert(	  4.00 >  Rational{  15,  4 } );
 		static_assert( !( 3.75 >  Rational{  15,  4 } ) );
 		static_assert( !( 3.50 >  Rational{  15,  4 } ) );
 
-		static_assert(	4.00 >= Rational{  15,  4 } );
-		static_assert(	3.75 >= Rational{  15,  4 } );
+		static_assert(	  4.00 >= Rational{  15,  4 } );
+		static_assert(	  3.75 >= Rational{  15,  4 } );
 		static_assert( !( 3.50 >= Rational{  15,  4 } ) );
 
 		static_assert( !( 4.00 <= Rational{  15,  4 } ) );
-		static_assert(	3.75 <= Rational{  15,  4 } );
-		static_assert(	3.50 <= Rational{  15,  4 } );
+		static_assert(	  3.75 <= Rational{  15,  4 } );
+		static_assert(	  3.50 <= Rational{  15,  4 } );
 
 		static_assert( !( 4.00 <  Rational{  15,  4 } ) );
 		static_assert( !( 3.75 <  Rational{  15,  4 } ) );
-		static_assert(	3.50 <  Rational{  15,  4 } );
+		static_assert(	  3.50 <  Rational{  15,  4 } );
 		
 		static_assert( max( Rational{ 5, 7 }, Rational{ 5, 8 } ) == Rational{ 5, 7 } );
 		static_assert( min( Rational{ 5, 7 }, Rational{ 5, 8 } ) == Rational{ 5, 8 } );
@@ -142,49 +184,65 @@ namespace pax::test {
 		static_assert( dim( Rational{ 5, 7 }, Rational{ 6, 7 } ) == Rational{} );
 	}
 	DOCTEST_TEST_CASE( "Rational arithmetics" ) {
-		static_assert( ++Rational{  2,  4 } == Rational{  3,  2 } );
-		static_assert( --Rational{  2,  4 } == Rational{ -1,  2 } );
-		static_assert( Rational{  2,  4 }++ == Rational{  1,  2 } );
-		static_assert( Rational{  2,  4 }-- == Rational{  1,  2 } );
+		using R = Rational;
 
-		static_assert( double(  Rational{  2,  4 } + Rational{  3,  2 } ) 	==  2 );
-		static_assert( double(  Rational{  2,  4 } - Rational{  3,  2 } ) 	== -1 );
-		static_assert( double(  Rational{  2,  4 } + Rational{  3, -2 } ) 	== -1 );
-		static_assert( double(  Rational{  2,  4 } - Rational{ -3,  2 } ) 	==  2 );
+		static_assert( ++R{  2,  4 } == R{  3,  2 } );
+		static_assert( --R{  2,  4 } == R{ -1,  2 } );
+		static_assert( R{  2,  4 }++ == R{  1,  2 } );
+		static_assert( R{  2,  4 }-- == R{  1,  2 } );
 
-		static_assert( double(  Rational{  2,  4 } * Rational{  3,  2 } ) 	==  0.75 );
-		static_assert( double(  Rational{  2,  4 } / Rational{  3,  2 } ) 	==  1./3 );
-		static_assert( double(  Rational{  2,  4 } * Rational{  3, -2 } ) 	== -0.75 );
-		static_assert( double(  Rational{  2,  4 } / Rational{ -3,  2 } ) 	== -1./3 );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } += R{  3,  2 },  2    );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } -= R{  3,  2 }, -1    );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } *= R{  3,  2 },  0.75 );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } /= R{  3,  2 },  1./3 );
+		DOCTEST_FAST_CHECK_EQ( R{ 17,  3 } %= R{  3,  5 }, R{ 4, 9 } );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } *= R{  3, -2 }, -0.75 );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } /= R{ -3,  2 }, -1./3 );
 
-		static_assert( double(  Rational{  2,  4 } + 1 ) 	==  1.5 );
-		static_assert( double(  Rational{  2,  4 } - 1 ) 	== -0.5 );
-		static_assert( double(  Rational{  2,  4 } * 2 ) 	==  1   );
-		static_assert( double(  Rational{  2,  4 } / 2 ) 	==  0.25 );
+		static_assert( R{  2,  4 } +  R{  3,  2 } 	==	 2    );
+		static_assert( R{  2,  4 } -  R{  3,  2 } 	==	-1    );
+		static_assert( R{  2,  4 } *  R{  3,  2 } 	==	 0.75 );
+		static_assert( R{  2,  4 } /  R{  3,  2 } 	==	 1./3 );
+		static_assert( R{ 17,  3 } %  R{  3,  5 } 	==	R{ 4, 9 } );
+		static_assert( R{  2,  4 } *  R{  3, -2 } 	==	-0.75 );
+		static_assert( R{  2,  4 } /  R{ -3,  2 } 	==	-1./3 );
 
-		static_assert( double(  1 + Rational{  2,  4 } ) 	==  1.5 );
-		static_assert( double(  1 - Rational{  2,  4 } ) 	==  0.5 );
-		static_assert( double(  2 * Rational{  2,  4 } ) 	==  1   );
-		static_assert( double(  2 / Rational{  2,  4 } ) 	==  4   );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } += 1,		 1.5 );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } -= 1,		-0.5 );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } *= 2,		 1   );
+		DOCTEST_FAST_CHECK_EQ( R{  2,  4 } /= 2,		 0.25 );
+		DOCTEST_FAST_CHECK_EQ( R{ 17,  3 } %= 2,		R{ 5, 6 } );
 
-		static_assert( Rational{ -7, 4 }.invert()		 	== Rational{ -4, 7 }   );
-		static_assert( Rational{  7, 4 } / -1			 	== Rational{ -7, 4 }   );
-		static_assert( Rational{ -7, 4 } / -1			 	== Rational{  7, 4 }   );
-		static_assert(  1 / Rational{ -7, 4 }				== Rational{ -4, 7 }   );
-		static_assert( -1 / Rational{ -7, 4 }				== Rational{  4, 7 }   );
-		static_assert( -1 / Rational{  7, 4 }				== Rational{ -4, 7 }   );
-		static_assert(  Rational{  1 } / Rational{ -7, 4 }	== Rational{ -4, 7 }   );
-		static_assert(  Rational{ -1 } / Rational{ -7, 4 }	== Rational{  4, 7 }   );
+		static_assert( R{  2,  4 } + 1			 	==  1.5 );
+		static_assert( R{  2,  4 } - 1			 	== -0.5 );
+		static_assert( R{  2,  4 } * 2			 	==  1   );
+		static_assert( R{  2,  4 } / 2			 	==  0.25 );
+		static_assert( R{ 17,  3 } % 2			 	==  R{ 5, 6 } );
 
-		static_assert( pow( Rational{ 3, 2 }, -3 )			== Rational{	 8,	27 } );
-		static_assert( pow( Rational{ 3, 2 },  0 )			== Rational{	 1,	 1 } );
-		static_assert( pow( Rational{ 3, 2 },  1 )			== Rational{	 3,	 2 } );
-		static_assert( pow( Rational{ 3, 2 },  2 )			== Rational{	 9,	 4 } );
-		static_assert( pow( Rational{ 3, 2 },  3 )			== Rational{	27,	 8 } );
-		static_assert( pow( Rational{ 3, 2 },  4 )			== Rational{	81,	16 } );
-		static_assert( pow( Rational{ 3, 2 },  5 )			== Rational{   243,	32 } );
-		static_assert( pow( Rational{ 3, 2 },  8 )			== Rational{  6561,   256 } );
-		static_assert( pow( Rational{ 3, 2 }, 12 )			== Rational{ 531441, 4096 } );
+		static_assert( 1 + R{  2,  4 }			 	==  1.5 );
+		static_assert( 1 - R{  2,  4 }			 	==  0.5 );
+		static_assert( 2 * R{  2,  4 }			 	==  1   );
+		static_assert( 2 / R{  2,  4 }			 	==  4   );
+		static_assert( 2 % R{ 17,  3 }			 	==  R{ 6, 17 } );
+
+		static_assert( R{ -7, 4 }.invert()		 	== R{ -4, 7 }   );
+		static_assert( R{  7, 4 } / -1			 	== R{ -7, 4 }   );
+		static_assert( R{ -7, 4 } / -1			 	== R{  7, 4 }   );
+		static_assert(  1 / R{ -7, 4 }				== R{ -4, 7 }   );
+		static_assert( -1 / R{ -7, 4 }				== R{  4, 7 }   );
+		static_assert( -1 / R{  7, 4 }				== R{ -4, 7 }   );
+		static_assert(  R{  1 } / R{ -7, 4 }		== R{ -4, 7 }   );
+		static_assert(  R{ -1 } / R{ -7, 4 }		== R{  4, 7 }   );
+
+		static_assert( pow( R{ 3, 2 }, -3 )			== R{	 8,	27 } );
+		static_assert( pow( R{ 3, 2 },  0 )			== R{	 1,	 1 } );
+		static_assert( pow( R{ 3, 2 },  1 )			== R{	 3,	 2 } );
+		static_assert( pow( R{ 3, 2 },  2 )			== R{	 9,	 4 } );
+		static_assert( pow( R{ 3, 2 },  3 )			== R{	27,	 8 } );
+		static_assert( pow( R{ 3, 2 },  4 )			== R{	81,	16 } );
+		static_assert( pow( R{ 3, 2 },  5 )			== R{   243,	32 } );
+		static_assert( pow( R{ 3, 2 },  8 )			== R{  6561,   256 } );
+		static_assert( pow( R{ 3, 2 }, 12 )			== R{ 531441, 4096 } );
 	}
 	DOCTEST_TEST_CASE( "Rational output" ) {
 		DOCTEST_FAST_CHECK_EQ( std::format( "{}", Rational{  8 } ),		"8" );
