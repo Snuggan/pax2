@@ -5,6 +5,12 @@
 #include <cassert>		// assert
 #include <format>
 
+#if defined( PAX_RATIONAL_FLOATING_POINT_ARITHMETICS )
+#	define what( _expr_ )	_expr_
+#else
+#	define what( _expr_ )	= delete;
+#endif
+
 
 namespace pax {
 
@@ -57,11 +63,11 @@ namespace pax {
 		explicit constexpr operator F()				const noexcept	{	return F( n )/F( d );							}
 		explicit constexpr operator bool()			const noexcept	{	return n != 0;									}
 		constexpr bool valid()						const noexcept	{	return d >  0;									}
-		constexpr value_type num()					const noexcept	{	return n;										}
-		constexpr value_type denom()				const noexcept	{	return d;										}
+		constexpr I num()							const noexcept	{	return n;										}
+		constexpr I denom()							const noexcept	{	return d;										}
 		constexpr Rat fraction()					const noexcept	{	return raw( abs_( n )%d, d );					}
 		constexpr friend Rat abs( Rat r )				  noexcept	{	return raw( abs_( r.n ), r.d );					}
-		constexpr friend I mod  ( Rat r )				  noexcept	{	return r.n % r.d;								}
+		constexpr friend I   mod( Rat r )				  noexcept	{	return r.n % r.d;								}
 		constexpr friend I trunc( Rat r )				  noexcept	{	return r.n / r.d;								}
 		constexpr friend I floor( Rat r )				  noexcept	{	return trunc(r) - ( mod(r) && ( r.n<0 ) );		}
 		constexpr friend I ceil ( Rat r )				  noexcept	{	return trunc(r) + ( mod(r) > 0 );				}
@@ -125,16 +131,14 @@ namespace pax {
 		constexpr friend Rat operator/( I i, Rat r )	  noexcept	{	return { i*r.d, r.n };							}
 		constexpr friend Rat operator%( I i, Rat r )	  noexcept	{	return ( i/r ).fraction();						}
 
-		// template< std::floating_point F > constexpr friend F operator+( Rat r, F f ) noexcept	{	return F( r ) + f;	}
-		// template< std::floating_point F > constexpr friend F operator-( Rat r, F f ) noexcept	{	return F( r ) - f;	}
-		// template< std::floating_point F > constexpr friend F operator*( Rat r, F f ) noexcept	{	return F( r ) * f;	}
-		// template< std::floating_point F > constexpr friend F operator/( Rat r, F f ) noexcept	{	return F( r ) / f;	}
-		// template< std::floating_point F > constexpr friend F operator%( Rat r, F f ) noexcept	{	return F( r ) % f;	}
-		// template< std::floating_point F > constexpr friend F operator+( F f, Rat r ) noexcept	{	return f + F( r );	}
-		// template< std::floating_point F > constexpr friend F operator-( F f, Rat r ) noexcept	{	return f - F( r );	}
-		// template< std::floating_point F > constexpr friend F operator*( F f, Rat r ) noexcept	{	return f * F( r );	}
-		// template< std::floating_point F > constexpr friend F operator/( F f, Rat r ) noexcept	{	return f / F( r );	}
-		// template< std::floating_point F > constexpr friend F operator%( F f, Rat r ) noexcept	{	return f % F( r );	}
+		template< std::floating_point F > constexpr friend F operator+( Rat r, F f ) noexcept what( { return F( r ) + f; } )
+		template< std::floating_point F > constexpr friend F operator-( Rat r, F f ) noexcept what( { return F( r ) - f; } )
+		template< std::floating_point F > constexpr friend F operator*( Rat r, F f ) noexcept what( { return F( r ) * f; } )
+		template< std::floating_point F > constexpr friend F operator/( Rat r, F f ) noexcept what( { return F( r ) / f; } )
+		template< std::floating_point F > constexpr friend F operator+( F f, Rat r ) noexcept what( { return f + F( r ); } )
+		template< std::floating_point F > constexpr friend F operator-( F f, Rat r ) noexcept what( { return f - F( r ); } )
+		template< std::floating_point F > constexpr friend F operator*( F f, Rat r ) noexcept what( { return f * F( r ); } )
+		template< std::floating_point F > constexpr friend F operator/( F f, Rat r ) noexcept what( { return f / F( r ); } )
 
 		constexpr friend Rat pow( Rat r, int p )		  noexcept	{
 			if( p < 0 )		{	p	  = -p;			r.invert();		}
@@ -204,3 +208,5 @@ namespace std {
 		}
 	};
 }	// namespace std
+
+#undef what

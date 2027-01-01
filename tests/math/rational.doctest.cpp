@@ -1,13 +1,16 @@
 //	Copyright (c) 2014-2026, Peder Axensten, all rights reserved.
 //	Contact: peder ( at ) axensten.se
 
+#define PAX_RATIONAL_FLOATING_POINT_ARITHMETICS
 #include <pax/math/rational.hpp>
 #include <pax/doctest.hpp>
 #include <cmath>		// std::trunc, std::round, ...
 
 
 namespace pax::test {
-	
+
+	DOCTEST_TEST_CASE( "Rational ideas" ) {
+	}
 	DOCTEST_TEST_CASE( "Rational basics" ) {
 		static_assert( Rational{} 				==  Rational{ 0, 1 } );
 		static_assert( Rational{ 2 } 			==  Rational{ 2, 1 } );
@@ -243,6 +246,17 @@ namespace pax::test {
 		static_assert( pow( R{ 3, 2 },  5 )			== R{   243,	32 } );
 		static_assert( pow( R{ 3, 2 },  8 )			== R{  6561,   256 } );
 		static_assert( pow( R{ 3, 2 }, 12 )			== R{ 531441, 4096 } );
+
+#		if defined( PAX_RATIONAL_FLOATING_ARITHMETICS )
+			static_assert( Rational{ 1, 4 } + 1.0 == 0.25 + 1.00 );
+			static_assert( Rational{ 1, 4 } - 1.0 == 0.25 - 1.00 );
+			static_assert( Rational{ 1, 4 } * 1.0 == 0.25 * 1.00 );
+			static_assert( Rational{ 1, 4 } / 1.0 == 0.25 / 1.00 );
+			static_assert( 1.0 + Rational{ 1, 4 } == 1.00 + 0.25 );
+			static_assert( 1.0 - Rational{ 1, 4 } == 1.00 - 0.25 );
+			static_assert( 1.0 * Rational{ 1, 4 } == 1.00 * 0.25 );
+			static_assert( 1.0 / Rational{ 1, 4 } == 1.00 / 0.25 );
+#		endif
 	}
 	DOCTEST_TEST_CASE( "Rational output" ) {
 		DOCTEST_FAST_CHECK_EQ( std::format( "{}", Rational{  8 } ),		"8" );
