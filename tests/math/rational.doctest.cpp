@@ -4,6 +4,7 @@
 #define  PAX_RATIONAL_FLOATING_POINT_ARITHMETICS
 #include <pax/math/rational.hpp>
 #undef   PAX_RATIONAL_FLOATING_POINT_ARITHMETICS
+
 #include <pax/doctest.hpp>
 #include <cmath>		// std::trunc, std::round, ...
 
@@ -13,11 +14,38 @@ namespace pax::test {
 	DOCTEST_TEST_CASE( "Rational ideas" ) {
 	}
 	DOCTEST_TEST_CASE( "Rational basics" ) {
+		{	// Test the limits
+			constexpr auto rat_min	  = std::numeric_limits< Rational::value_type >::lowest();
+			constexpr auto rat_max	  = std::numeric_limits< Rational::value_type >::max();
+
+			static_assert( Rational{ rat_min, rat_min }.num()		==  1 );
+			static_assert( Rational{ rat_min, rat_min }.denom()		==  1 );
+			static_assert( Rational{ rat_min, rat_max }.num()		==  rat_min );
+			static_assert( Rational{ rat_min, rat_max }.denom()		==  rat_max );
+			static_assert( Rational{ rat_max, rat_min+1 }.num()		== -1 );
+			static_assert( Rational{ rat_max, rat_min+1 }.denom()	==  1 );
+			static_assert( Rational{ rat_max-1, rat_min+1 }.num()	== -( rat_max-1 ) );
+			static_assert( Rational{ rat_max-1, rat_min+1 }.denom()	== -( rat_min+1 ) );
+			static_assert( Rational{ rat_max, rat_max }.num()		==  1 );
+			static_assert( Rational{ rat_max, rat_max }.denom()		==  1 );
+			
+			// It is not possible to store abs( rat_min ) as signed...
+			// DOCTEST_FAST_CHECK_GT( Rational{ rat_min, -1 }.num()		,  ??? );
+			DOCTEST_FAST_CHECK_EQ( Rational{ rat_min, -1 }.denom()		,  1 );
+			// DOCTEST_FAST_CHECK_LT( Rational{ rat_max, rat_min }.num()	,  ??? );
+			// DOCTEST_FAST_CHECK_EQ( Rational{ rat_max, rat_min }.denom()	, -rat_min );
+
+			static_assert( Rational{ 0, rat_max }.num()		==  0 );
+			static_assert( Rational{ 0, rat_max }.denom()	==  1 );
+			static_assert( Rational{ 0, rat_min }.num()		==  0 );
+			static_assert( Rational{ 0, rat_min }.denom()	==  1 );
+		}
+
 		static_assert( Rational{} 				==  Rational{ 0, 1 } );
 		static_assert( Rational{ 2 } 			==  Rational{ 2, 1 } );
 		static_assert( Rational{ 0, -2 }.num()	==  0 );
 		static_assert( Rational{ 0, -2 }.denom()==  1 );
-
+		
 		static_assert( double(  Rational{} ) 				==  0 );
 		static_assert( double(  Rational{  2 } ) 			==  2 );
 		static_assert( double(  Rational{  2,  4 } ) 		==  0.5 );
@@ -250,7 +278,7 @@ namespace pax::test {
 		static_assert( pow( R{ 3, 2 },  8 )			== R{  6561,   256 } );
 		static_assert( pow( R{ 3, 2 }, 12 )			== R{ 531441, 4096 } );
 
-#		if defined( PAX_RATIONAL_FLOATING_ARITHMETICS )
+#		if defined( PAX_RATIONAL_FLOATING_POINT_ARITHMETICS )
 			static_assert( Rational{ 1, 4 } + 1.0 == 0.25 + 1.00 );
 			static_assert( Rational{ 1, 4 } - 1.0 == 0.25 - 1.00 );
 			static_assert( Rational{ 1, 4 } * 1.0 == 0.25 * 1.00 );
@@ -275,4 +303,4 @@ namespace pax::test {
 		DOCTEST_FAST_CHECK_EQ( float2rational(-0.000'01, 10'00'000 ), Rational{ -1, 100'000 } );
 	}
 
-}	// namespace pax::poly::test
+}	// namespace pax::test
