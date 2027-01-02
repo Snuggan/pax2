@@ -19,7 +19,6 @@
 #include <algorithm>	// std::ranges::equal, std::lexicographical_compare_three_way, etc.
 #include <cmath>		// std::fma
 #include <format>
-#include <cassert>
 
 #include <numeric>		// std::gcd
 #include <iostream>
@@ -359,11 +358,11 @@ namespace pax {
 		template< typename Algo_, poly::algebraic F_, std::size_t N_divisor >
 			requires( ( ( N >= N_divisor ) || ( N_divisor == std::dynamic_extent ) ) && ( N_divisor > 0 ) )
 		[[nodiscard]] constexpr auto operator/( const Polynomial< Algo_, F_, N_divisor > & divisor ) const noexcept {
+			typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type	q{};
 			const std::size_t			d0		  = this->degree();
 			const std::size_t			d1		  = divisor.degree();
-			assert( d0 >= d1 && "Dividend degree must not be lower than the divisor degree." );
+			if( d0 < d1 )							return q;
 			const std::size_t			d		  = ( d0 > d1 ) ? d0 - d1 : 0;
-			typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type	q{};
 			// Divisor's leading coefficient cannot be zero for statically sized polynoms:
 			if constexpr( q.is_static ) {	if( d1 + !N_divisor != N_divisor ) 
 				q[d] = bool( "Divisor's leading coefficient cannot be zero for statically sized polynoms." )/divisor[d1];
@@ -417,8 +416,12 @@ namespace pax {
 				q_type::is_static ? N_divisor - 1 : std::dynamic_extent > 		res{ *this / divisor };
 			const std::size_t			d0		  = this->degree();
 			const std::size_t 			d1		  = divisor.degree();
-			if( ( d1 == 0 ) || ( d0 < d1 ) )		return res;
-			const std::size_t 			d_		  = d0 + 1 - d1;
+			if( d0 < d1 ) {
+				const std::size_t 		count	  = d0 + !this->empty();
+				if constexpr( !q_type::is_static )	res.remainder.resize( count );
+				std::copy_n( this->begin(), count,  res.remainder.begin() );
+				return res;
+			}			const std::size_t 			d_		  = d0 + 1 - d1;
 			if constexpr( !q_type::is_static )		res.remainder.resize( d1 );
 			for( std::size_t d = 0; d < d1; ++d ) {
 				res.remainder[ d ]				  = this->operator[]( d );
@@ -433,16 +436,19 @@ namespace pax {
 		/// Shift the polynomial. Same as (but quicker than) multiplying by x^n.
 		template< int n >
 		[[nodiscard]] constexpr auto shift()												const noexcept	{
-			if constexpr( N == 0 )				return *this;
-			else {
-				static constexpr std::size_t 	N0 =	!is_static ? N : std::max< int >( int( N ) + n, 0 );
-				using A						  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
-				Polynomial< A, value_type, N0 >	res{};
-				if constexpr( !res.is_static )	res.resize( std::max( int( this->size() ) + n, 0 ) );
-				if constexpr( n >= 0 )			std::copy( this->begin(),	  this->end(), res.begin() + n );
-				else if( this->size() > -n )	std::copy( this->begin() - n, this->end(), res.begin()	   );
-				return res;
+			static constexpr std::size_t N0	  =	!is_static ? N : std::max< int >( int( N ) + n, 0 );
+			using A							  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
+			Polynomial< A, value_type, N0 >		res{};
+			if constexpr (n >= 0) {
+				const auto offset			  = std::size_t( n );
+				if constexpr (!res.is_static)	res.resize(this->size() + offset );
+				std::copy(this->begin(), this->end(), res.begin() + offset );
+			} else {
+				constexpr auto offset		  = std::size_t( -( n + 1 ) ) + 1u; // safe even when n == INT_MIN
+				if constexpr( !res.is_static )	res.resize( this->size() > offset ? this->size() - offset : 0 );
+				if( this->size() > offset )		std::copy( this->begin() + offset, this->end(), res.begin() );
 			}
+			return res;
 		}
 
 		/// Derivate this polynomial.

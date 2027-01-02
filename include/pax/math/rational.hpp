@@ -24,8 +24,9 @@ namespace pax {
 	template< std::signed_integral I_ >
 	class Rational_base {
 		using I			  = std::decay_t< I_ >;
+		using U			  = std::make_unsigned_t< I >;
 		using Rat		  = Rational_base;
-		static constexpr auto abs_( auto t )			  noexcept	{	return ( t >= 0 ) ? t : -t;						}
+		static constexpr auto abs_( I i )				  noexcept	{   return ( i < 0 ) ? U{} - U( i ) : U( i );		}
 		static constexpr Rat raw( I n_, I d_ )	 		  noexcept	{
 			Rat				temp{};
 			temp.n  = n_;	temp.d = d_;	// No gcd.
@@ -72,7 +73,7 @@ namespace pax {
 		constexpr friend I floor( Rat r )				  noexcept	{	return trunc(r) - ( mod(r) && ( r.n<0 ) );		}
 		constexpr friend I ceil ( Rat r )				  noexcept	{	return trunc(r) + ( mod(r) > 0 );				}
 		constexpr friend I round( Rat r )				  noexcept	{	return trunc(r) +
-															( ( 2*abs_( mod( r ) ) < r.d ) ? 0 : r.n < 0 ? -1 : 1 );	}
+														( ( 2*abs_( mod( r ) ) < U( r.d ) ) ? 0 : r.n < 0 ? -1 : 1 );	}
 
 		template< std::floating_point F >
 		constexpr bool operator==( F f )			const noexcept	{	return F( *this ) == f;							}
@@ -140,8 +141,9 @@ namespace pax {
 		template< std::floating_point F > constexpr friend F operator*( F f, Rat r ) noexcept what( { return f * F( r ); } )
 		template< std::floating_point F > constexpr friend F operator/( F f, Rat r ) noexcept what( { return f / F( r ); } )
 
-		constexpr friend Rat pow( Rat r, int p )		  noexcept	{
-			if( p < 0 )		{	p	  = -p;			r.invert();		}
+		constexpr friend Rat pow( Rat r, int p0 )		  noexcept	{
+			unsigned int		p	  = p0;
+			if( p0 < 0 )	{	p	  = 0u - p0;		r.invert();	}
 			Rat					rr	  = ( p & 1 ) ? r : Rat{ 1 };
 			while( p > 1 )	{
 				r.n	 *= r.n;	r.d	 *= r.d;

@@ -171,7 +171,7 @@ namespace pax::test {
 		static_assert( p.shift< -9 >() == pax::polynull<> );
 		static_assert( p.shift< -9 >().extent == 0 );
 
-		static_assert( polynull<>.shift<  3 >().extent == 0 );
+		static_assert( polynull<>.shift< 3 >().extent == 3 );
 
 		// Check handling of odd/even.
 		constexpr auto even = polynomial< horner_fma_even >( 1.0, 0.0, 3.0, 0.0, 5.0 );
