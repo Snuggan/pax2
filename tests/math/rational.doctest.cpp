@@ -1,8 +1,9 @@
 //	Copyright (c) 2014-2026, Peder Axensten, all rights reserved.
 //	Contact: peder ( at ) axensten.se
 
-#define PAX_RATIONAL_FLOATING_POINT_ARITHMETICS
+#define  PAX_RATIONAL_FLOATING_POINT_ARITHMETICS
 #include <pax/math/rational.hpp>
+#undef   PAX_RATIONAL_FLOATING_POINT_ARITHMETICS
 #include <pax/doctest.hpp>
 #include <cmath>		// std::trunc, std::round, ...
 

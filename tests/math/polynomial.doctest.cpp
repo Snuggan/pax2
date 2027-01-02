@@ -389,7 +389,7 @@ namespace pax::test {
 namespace pax {
 namespace poly::maclaurin {
 	DOCTEST_TEST_CASE( "polynomial maclaurin" ) {
-		using namespace rational;	// To have R == Rational.
+		using R = Rational;
 
 		static_assert( cos< 6, R > == 
 			polynomial( 1, 0, R(-1, 2), 0, R(1, 24), 0, R(-1, 720) ) );

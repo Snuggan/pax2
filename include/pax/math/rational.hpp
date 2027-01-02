@@ -160,12 +160,6 @@ namespace pax {
 	using Rational16	  = Rational_base< std::int16_t >;
 	using Rational32	  = Rational_base< std::int32_t >;
 	using Rational64	  = Rational_base< std::int64_t >;
-	namespace rational {
-		using R			  = Rational;
-		using R16		  = Rational16;
-		using R32		  = Rational32;
-		using R64		  = Rational64;
-	}
 	
 
 	/// Create the approximate Rational of a floating point value.

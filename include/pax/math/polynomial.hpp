@@ -19,6 +19,7 @@
 #include <algorithm>	// std::ranges::equal, std::lexicographical_compare_three_way, etc.
 #include <cmath>		// std::fma
 #include <format>
+#include <cassert>
 
 #include <numeric>		// std::gcd
 #include <iostream>
@@ -208,7 +209,7 @@ namespace pax {
 
 		/// The polynomial's degree. Polynomials with zero or one item have degrre 0. 
 		[[nodiscard]] constexpr std::size_t degree()										const noexcept	{
-			auto	itr  = this->end();
+			auto	itr  =  this->end();
 			while( ( itr != this->begin() ) && !*( --itr ) );
 			return   itr -  this->begin();
 		}
@@ -361,6 +362,7 @@ namespace pax {
 			const std::size_t			d0		  = this->degree();
 			const std::size_t			d1		  = divisor.degree();
 			const std::size_t			d		  = d0 - d1;
+			assert( d0 >= d1 && "Dividend degree must not be lower than the divisor degree." );
 			typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type	q{};
 			// Divisor's leading coefficient cannot be zero for statically sized polynoms:
 			if constexpr( q.is_static ) {	if( d1 + !N_divisor != N_divisor ) 
@@ -385,19 +387,21 @@ namespace pax {
 		[[nodiscard]] constexpr auto operator%( const Polynomial< Algo_, F_, N_divisor > & divisor ) const noexcept {
 			// return divide( divisor ).remainder;
 
-			const std::size_t deg				  = degree();
-			const std::size_t deg_div			  = divisor.degree();
+			const std::size_t d0				  = degree();
+			const std::size_t d1				  = divisor.degree();
+			if( d0 < d1 )							return *this;
 
 			using type	= typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type;
 			Polynomial< typename type::algorithm, typename type::value_type >	res{};
-			if( deg_div == 0 || deg <= deg_div )	return res;
-			res.assign( this->begin(), this->begin() + deg + !this->empty() );
+			if( d1 == 0 )							return res;
+			res.assign( this->begin(), this->begin() + d0 + !this->empty() );
+			if( d0 < d1 )							return res;
 
-			const auto leading					  = divisor[ deg_div ];
-			while( res.size() >= deg_div+1 ) {
-				const std::size_t shift			  = res.size() - ( deg_div+1 );
+			const auto leading					  = divisor[ d1 ];
+			while( res.size() >= d1+1 ) {
+				const std::size_t shift			  = res.size() - ( d1+1 );
 				const auto factor				  = res.back()/leading;
-				for( std::size_t j{}; j<=deg_div; ++j )
+				for( std::size_t j{}; j<=d1; ++j )
 					res[ shift + j ]			 -= factor*divisor[ j ];
 				while( !res.empty() && !res.back() ) res.pop_back();
 			}
@@ -434,8 +438,8 @@ namespace pax {
 				using A						  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
 				Polynomial< A, value_type, N0 >	res{};
 				if constexpr( !res.is_static )	res.resize( std::max( this->size() + n, 0 ) );
-				if constexpr( n >= 0 )			std::copy( this->begin(),	this->end(), res.begin() + n );
-				else if( this->size() > -n )	std::copy( this->begin() - n, this->end(), res.begin()	);
+				if constexpr( n >= 0 )			std::copy( this->begin(),	  this->end(), res.begin() + n );
+				else if( this->size() > -n )	std::copy( this->begin() - n, this->end(), res.begin()	   );
 				return res;
 			}
 		}
@@ -458,7 +462,8 @@ namespace pax {
 			if constexpr( N == 0 )				return *this;
 			else {
 				auto res					  = Polynomial< poly::flip_even_and_odd_t< 1, Algo >, value_type, N0 >{};
-				if constexpr( !is_static )	res.resize( this->size() + 1 );
+				if( this->empty() )				return res;
+				if constexpr( !is_static )		res.resize( this->size() + 1 );
 
 				res.front()					  = x_;
 				std::size_t i				  = 0;
