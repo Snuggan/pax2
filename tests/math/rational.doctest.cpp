@@ -15,6 +15,8 @@ namespace pax::test {
 	DOCTEST_TEST_CASE( "Rational basics" ) {
 		static_assert( Rational{} 				==  Rational{ 0, 1 } );
 		static_assert( Rational{ 2 } 			==  Rational{ 2, 1 } );
+		static_assert( Rational{ 0, -2 }.num()	==  0 );
+		static_assert( Rational{ 0, -2 }.denom()==  1 );
 
 		static_assert( double(  Rational{} ) 				==  0 );
 		static_assert( double(  Rational{  2 } ) 			==  2 );
