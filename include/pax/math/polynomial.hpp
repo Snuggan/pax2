@@ -361,8 +361,8 @@ namespace pax {
 		[[nodiscard]] constexpr auto operator/( const Polynomial< Algo_, F_, N_divisor > & divisor ) const noexcept {
 			const std::size_t			d0		  = this->degree();
 			const std::size_t			d1		  = divisor.degree();
-			const std::size_t			d		  = d0 - d1;
 			assert( d0 >= d1 && "Dividend degree must not be lower than the divisor degree." );
+			const std::size_t			d		  = ( d0 > d1 ) ? d0 - d1 : 0;
 			typename mul_div_type< Algo_, F_, N_divisor, N - N_divisor + 1 >::type	q{};
 			// Divisor's leading coefficient cannot be zero for statically sized polynoms:
 			if constexpr( q.is_static ) {	if( d1 + !N_divisor != N_divisor ) 
@@ -417,7 +417,8 @@ namespace pax {
 				q_type::is_static ? N_divisor - 1 : std::dynamic_extent > 		res{ *this / divisor };
 			const std::size_t			d0		  = this->degree();
 			const std::size_t 			d1		  = divisor.degree();
-			const std::size_t 			d_		  = d0 - d1 + 1;
+			if( ( d1 == 0 ) || ( d0 < d1 ) )		return res;
+			const std::size_t 			d_		  = d0 + 1 - d1;
 			if constexpr( !q_type::is_static )		res.remainder.resize( d1 );
 			for( std::size_t d = 0; d < d1; ++d ) {
 				res.remainder[ d ]				  = this->operator[]( d );
@@ -434,10 +435,10 @@ namespace pax {
 		[[nodiscard]] constexpr auto shift()												const noexcept	{
 			if constexpr( N == 0 )				return *this;
 			else {
-				static constexpr std::size_t 	N0 = !is_static ? N : std::max< int >( int( N ) + n, 0 );
+				static constexpr std::size_t 	N0 =	!is_static ? N : std::max< int >( int( N ) + n, 0 );
 				using A						  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
 				Polynomial< A, value_type, N0 >	res{};
-				if constexpr( !res.is_static )	res.resize( std::max( this->size() + n, 0 ) );
+				if constexpr( !res.is_static )	res.resize( std::max( int( this->size() ) + n, 0 ) );
 				if constexpr( n >= 0 )			std::copy( this->begin(),	  this->end(), res.begin() + n );
 				else if( this->size() > -n )	std::copy( this->begin() - n, this->end(), res.begin()	   );
 				return res;
