@@ -440,7 +440,7 @@ namespace pax {
 			static constexpr std::size_t N0	  =	!is_static ? N : std::max< int >( int( N ) + n, 0 );
 			using A							  = poly::flip_even_and_odd_t< ( n<0 ) ? 0u-n : 0u+n, Algo >;
 			Polynomial< A, value_type, N0 >		res{};
-			if constexpr (n >= 0) {
+			if constexpr( n >= 0 ) {
 				const auto offset			  = std::size_t( n );
 				if constexpr (!res.is_static)	res.resize(this->size() + offset );
 				std::copy(this->begin(), this->end(), res.begin() + offset );
