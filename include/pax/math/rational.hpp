@@ -47,8 +47,9 @@ namespace pax {
 
 		/// Create a Rational removing any potential gcd. Ub if d_ == 0.
 		constexpr Rational_base( I n_, I d_ ) 			  noexcept	:	n{ n_ }, d{ d_ } {
-			while( d_ != 0 )	{ const I	t{ n_ % d_ };	n_ = d_;	d_ = t;	}	// Calculate gcd.
-			n_				  = ( d >= 0 ) ? abs_( n_ ) : -abs_( n_ );				// Get correct sign.
+			U					n0 = abs_( n_ ), d0 = abs_( d_ );
+			while( d0 != 0 )	{ const U	t{ n0 % d0 };	n0 = d0;	d0 = t;	}	// Calculate gcd.
+			n_				  = ( d >= 0 ) ? n0 : -I( n0 );							// Get correct sign.
 			if( n_ != 1 )  		{ n/= n_;	d/= n_; }								// Remove gcd.
 			assert( ( d >= 0 )	&& "Rational: denumerator is negative (at constructor)." );
 			assert( ( d != 0 )	&& "Rational: denumerator is zero (at constructor)." );

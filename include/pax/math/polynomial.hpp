@@ -437,7 +437,7 @@ namespace pax {
 		template< int n >
 		[[nodiscard]] constexpr auto shift()												const noexcept	{
 			static constexpr std::size_t N0	  =	!is_static ? N : std::max< int >( int( N ) + n, 0 );
-			using A							  = poly::flip_even_and_odd_t< ( n<0 ) ? -n : n, Algo >;
+			using A							  = poly::flip_even_and_odd_t< ( n<0 ) ? 0u-n : 0u+n, Algo >;
 			Polynomial< A, value_type, N0 >		res{};
 			if constexpr (n >= 0) {
 				const auto offset			  = std::size_t( n );
