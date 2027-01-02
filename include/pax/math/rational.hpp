@@ -3,6 +3,7 @@
 
 #pragma once
 #include <cassert>		// assert
+#include <cmath>		// std::isfinite
 #include <format>
 
 #if defined( PAX_RATIONAL_FLOATING_POINT_ARITHMETICS )
@@ -49,8 +50,8 @@ namespace pax {
 		constexpr Rational_base( I n_, I d_ ) 			  noexcept	:	n{ n_ }, d{ d_ } {
 			U					n0 = abs_( n_ ), d0 = abs_( d_ );
 			while( d0 != 0 )	{ const U	t{ n0 % d0 };	n0 = d0;	d0 = t;	}	// Calculate gcd.
-			n_				  = ( d >= 0 ) ? n0 : -I( n0 );							// Get correct sign.
-			if( n_ != 1 )  		{ n/= n_;	d/= n_; }								// Remove gcd.
+			if( n0 != 0 )  		{ n = abs_( n )/n0;			d = abs_( d )/n0;	}	// Remove gcd.
+			n				  = ( ( n_ > 0 ) == ( d_ > 0 ) ) ? n : -n;
 			assert( ( d >= 0 )	&& "Rational: denumerator is negative (at constructor)." );
 			assert( ( d != 0 )	&& "Rational: denumerator is zero (at constructor)." );
 		}
@@ -167,8 +168,11 @@ namespace pax {
 
 	/// Create the approximate Rational of a floating point value.
 	template< std::floating_point F >
-	constexpr Rational float2rational( F x, std::intmax_t max_denom = 0 ) noexcept {
+	constexpr Rational float2rational( F x, std::intmax_t max_denom = 0 ) {
 		using I = Rational::value_type;
+		if(		( x < F( std::numeric_limits< I >::lowest() ) ) 
+			||	( x > F( std::numeric_limits< I >::max() ) ) || !std::isfinite( x ) )
+			throw( "Floating point value x is outside range of the value type of this Rational_base." );
 		I							n{ 1 }, d{};
 		constexpr F eps			  = std::numeric_limits< F >::epsilon()*1e3;
 		max_denom				  = ( max_denom < 10'000 ) ? 10'000 : max_denom;

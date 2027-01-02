@@ -222,14 +222,15 @@ namespace pax {
 		template< typename Algo_, poly::algebraic F_, std::size_t N_ >
 		[[nodiscard]] constexpr auto operator()( const Polynomial< Algo_, F_, N_ > & q_ )	const noexcept	{
 			typename compose_type< Algo_, F_, N_ >::type	res{};
+			using FF						  = std::common_type_t< F, F_ >;
 			const std::size_t R				  = degree()*q_.degree() + 1;
 			if constexpr( !res.is_static )		res.resize( R );
 
 			for( std::size_t i = this->size(); i-- > 0; ) {
 				for( std::size_t k = R; k-- > 0; ) {
-					value_type					sum{};
+					FF							sum{};
 					for( std::size_t j = 0; ( j < q_.size() ) && ( j <= k ); ++j )
-						sum					  = fma( res[ k - j ], q_[ j ], sum );
+						sum					  = fma( res[ k - j ], FF( q_[ j ] ), sum );
 					res[ k ]				  = sum;
 				}
 				res.front()					 += this->operator[]( i );
